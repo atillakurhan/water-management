@@ -22,6 +22,11 @@ export function predictDamLevel({
   }));
 }
 
+/** Hiç su girmezse mevcut su kaç gün yeter? */
+export function daysUntilEmpty({ level, capacity, dailyConsumption }) {
+  return ((level / 100) * capacity) / dailyConsumption;
+}
+
 /** Her yıl aynı oranda azalan yağış. İlk kayıt bugünkü değerdir. */
 export function simulateDrought(baseRainfall, yearlyReduction, years = 10, startYear = new Date().getFullYear()) {
   return Array.from({ length: years + 1 }, (_, i) => ({

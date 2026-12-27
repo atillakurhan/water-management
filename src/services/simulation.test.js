@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { DataService } from './dataService';
-import { averageLevel, predictDamLevel, simulateDrought } from './simulation';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DAMS, DataService, levelStatus, USAGE } from './dataService';
+import { averageLevel, daysUntilEmpty, predictDamLevel, simulateDrought } from './simulation';
 
 describe('tasarruf hesabı', () => {
   const s = DataService.calculateSavings(100000, 30);
@@ -39,5 +39,42 @@ describe('baraj doluluğu', () => {
   it('ortalama kapasiteye göre ağırlıklıdır', () => {
     expect(averageLevel([{ currentLevel: 10, capacity: 90 }, { currentLevel: 90, capacity: 10 }])).toBe(18);
     expect(averageLevel([])).toBe(0);
+  });
+});
+
+describe('barajın kaç gün yeteceği', () => {
+  it('seri ile gün hesabı aynı noktada sıfırlanır', () => {
+    const water = { level: 60, capacity: 10_000_000, dailyConsumption: 100_000 };
+    expect(daysUntilEmpty(water)).toBe(60);
+    const series = predictDamLevel({ ...water, annualRainfall: 0, days: 60 });
+    expect(series.at(-1).level).toBe(0);
+    expect(series.at(-2).level).toBeGreaterThan(0);
+  });
+});
+
+describe('veri', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('her barajın kaynağı, tarihi ve geçerli bir doluluğu var', () => {
+    DAMS.forEach((dam) => {
+      expect(dam.source).toBeTruthy();
+      expect(dam.measuredAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(dam.currentLevel).toBeGreaterThanOrEqual(0);
+      expect(dam.currentLevel).toBeLessThanOrEqual(100);
+    });
+    expect(USAGE.dailyConsumption).toBe(270_650);
+  });
+
+  it('durum doluluğa göre belirlenir', () => {
+    expect([21, 40, 60].map(levelStatus)).toEqual(['critical', 'risky', 'safe']);
+  });
+
+  it('canlı servise ulaşılamazsa son bilinen ölçüm tarihiyle döner', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ağ yok')));
+    const dams = await DataService.fetchDams();
+    const akbas = dams.find((d) => d.id === 'akbas');
+    expect(akbas.currentLevel).toBe(69);
+    expect(akbas.live).toBeFalsy();
+    await expect(DataService.fetchRiver()).rejects.toThrow('ağ yok');
   });
 });

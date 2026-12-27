@@ -25,7 +25,7 @@ function NotFound() {
 function App() {
   return (
     <ThemeProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
         <Layout>
           <Suspense fallback={<LoadingState />}>
             <Routes>

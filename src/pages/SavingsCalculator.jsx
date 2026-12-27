@@ -1,35 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Calculator, TrendingUp, Droplets, Zap } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
-import { DataService } from '../services/dataService';
-import useRealTimeData from '../hooks/useRealTimeData';
-import LoadingState from '../components/LoadingState';
+import { DataService, USAGE } from '../services/dataService';
 import PDFExport from '../components/PDFExport';
 
+const tam = (value) => Math.round(value).toLocaleString('tr-TR');
+
 function SavingsCalculator() {
-  const { data: usageData, loading } = useRealTimeData(DataService.fetchWaterUsage);
-  const [currentUsage, setCurrentUsage] = useState(185000);
-  const [leakageRate, setLeakageRate] = useState(33.5);
-  const [savings, setSavings] = useState(null);
-
-  useEffect(() => {
-    if (usageData) {
-      setCurrentUsage(parseFloat(usageData.dailyConsumption.toFixed(2)));
-      setLeakageRate(parseFloat(usageData.leakageRate.toFixed(2)));
-    }
-  }, [usageData]);
-
-  useEffect(() => {
-    const calculated = DataService.calculateSavings(currentUsage, leakageRate, {
-      leakageReduction: 0.25,  // 25% kaçak azaltma
-      efficiencyGain: 0.12,   // 12% verimlilik artışı
-      greywaterReuse: 0.08,   // 8% gri su geri dönüşümü
-      smartIrrigation: 0.15   // 15% akıllı sulama
-    });
-    setSavings(calculated);
-  }, [currentUsage, leakageRate]);
-
-  if (loading || !savings) return <LoadingState />;
+  const [currentUsage, setCurrentUsage] = useState(USAGE.dailyConsumption);
+  const [leakageRate, setLeakageRate] = useState(USAGE.leakageRate);
+  const savings = useMemo(() => DataService.calculateSavings(currentUsage, leakageRate), [currentUsage, leakageRate]);
 
   const currentLeakage = (currentUsage * leakageRate / 100);
   const currentNetUsage = currentUsage - currentLeakage;
@@ -77,7 +57,7 @@ function SavingsCalculator() {
             }}
             className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg text-2xl font-bold bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-blue-500"
           />
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">Örnek değer, değiştirebilirsin</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">İl nüfusu × kişi başı {USAGE.perCapitaConsumption} L (TÜİK). Değiştirebilirsin</p>
         </div>
 
         <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl p-6">
@@ -92,7 +72,7 @@ function SavingsCalculator() {
             }}
             className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg text-2xl font-bold bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-blue-500"
           />
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">Türkiye ortalaması: %33.5</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">Denizli %25,1 (DESKİ). Türkiye ortalaması %31,6</p>
         </div>
       </div>
 
@@ -104,10 +84,10 @@ function SavingsCalculator() {
             <XAxis dataKey="name" />
             <YAxis
               label={{ value: 'm³ (bin)', angle: -90, position: 'insideLeft' }}
-              tickFormatter={(value) => `${value}K`}
+              
             />
             <Tooltip
-              formatter={(value) => [`${value}K m³`, '']}
+              formatter={(value) => [`${value} bin m³`, '']}
               labelFormatter={(label) => label}
             />
             <Legend />
@@ -122,33 +102,33 @@ function SavingsCalculator() {
         <div className="bg-gradient-to-br from-green-500 to-emerald-600 text-white rounded-2xl shadow-xl p-6">
           <Droplets className="w-8 h-8 mb-2" />
           <h3 className="text-lg font-semibold mb-2">Kaçak Azaltma</h3>
-          <p className="text-4xl font-bold">{savings.leakageSavings.toFixed(0)}</p>
+          <p className="text-4xl font-bold">{tam(savings.leakageSavings)}</p>
           <p className="text-sm opacity-90 mt-2">m³/gün • %25 azaltma</p>
         </div>
 
         <div className="bg-gradient-to-br from-blue-500 to-cyan-600 text-white rounded-2xl shadow-xl p-6">
           <TrendingUp className="w-8 h-8 mb-2" />
           <h3 className="text-lg font-semibold mb-2">Verimlilik Artışı</h3>
-          <p className="text-4xl font-bold">{savings.efficiencySavings.toFixed(0)}</p>
+          <p className="text-4xl font-bold">{tam(savings.efficiencySavings)}</p>
           <p className="text-sm opacity-90 mt-2">m³/gün • %12 artış</p>
         </div>
 
         <div className="bg-gradient-to-br from-purple-500 to-pink-600 text-white rounded-2xl shadow-xl p-6">
           <Zap className="w-8 h-8 mb-2" />
           <h3 className="text-lg font-semibold mb-2">Gri Su & Sulama</h3>
-          <p className="text-4xl font-bold">{(savings.greywaterSavings + savings.irrigationSavings).toFixed(0)}</p>
+          <p className="text-4xl font-bold">{tam(savings.greywaterSavings + savings.irrigationSavings)}</p>
           <p className="text-sm opacity-90 mt-2">m³/gün • %8+%15</p>
         </div>
 
         <div className="bg-gradient-to-br from-orange-500 to-red-600 text-white rounded-2xl shadow-xl p-6">
           <Calculator className="w-8 h-8 mb-2" />
           <h3 className="text-lg font-semibold mb-2">Toplam Tasarruf</h3>
-          <p className="text-4xl font-bold">{savings.totalSavings.toFixed(0)}</p>
+          <p className="text-4xl font-bold">{tam(savings.totalSavings)}</p>
           <p className="text-sm opacity-90 mt-2">
-            m³/gün • %{(savings.savingsPercentage || 0).toFixed(1)}
+            m³/gün • %{savings.savingsPercentage.toFixed(1).replace('.', ',')}
           </p>
           <p className="text-xs opacity-75 mt-1">
-            Yıllık: {(savings.totalSavings * 365 / 1000000).toFixed(1)}M m³
+            Yıllık {(savings.totalSavings * 365 / 1000000).toFixed(1).replace('.', ',')} milyon m³
           </p>
         </div>
       </div>
@@ -160,28 +140,28 @@ function SavingsCalculator() {
             <h4 className="font-semibold text-blue-600 dark:text-blue-400 mb-2">💡 Gri Su Geri Dönüşümü</h4>
             <p className="text-sm text-gray-700 dark:text-gray-300">
               Konutlarda banyo ve mutfak sularının geri dönüşümü ile
-              <strong> {savings.greywaterSavings.toFixed(0)} m³/gün</strong> tasarruf.
+              <strong> {tam(savings.greywaterSavings)} m³/gün</strong> tasarruf.
             </p>
           </div>
           <div className="bg-white dark:bg-gray-800 rounded-lg p-4">
             <h4 className="font-semibold text-green-600 dark:text-green-400 mb-2">🌱 Akıllı Sulama</h4>
             <p className="text-sm text-gray-700 dark:text-gray-300">
-              IoT sensörlü damla sulama sistemleri ile
-              <strong> {savings.irrigationSavings.toFixed(0)} m³/gün</strong> tasarruf.
+              Park ve bahçelerde sensörlü damla sulama ile
+              <strong> {tam(savings.irrigationSavings)} m³/gün</strong> tasarruf.
             </p>
           </div>
           <div className="bg-white dark:bg-gray-800 rounded-lg p-4">
             <h4 className="font-semibold text-red-600 dark:text-red-400 mb-2">🔧 Kaçak Onarımı</h4>
             <p className="text-sm text-gray-700 dark:text-gray-300">
               Tespit edilen kaçakların hızlı onarımı ile
-              <strong> {savings.leakageSavings.toFixed(0)} m³/gün</strong> tasarruf.
+              <strong> {tam(savings.leakageSavings)} m³/gün</strong> tasarruf.
             </p>
           </div>
           <div className="bg-white dark:bg-gray-800 rounded-lg p-4">
             <h4 className="font-semibold text-purple-600 dark:text-purple-400 mb-2">⚡ Sistem Optimizasyonu</h4>
             <p className="text-sm text-gray-700 dark:text-gray-300">
               Pompa ve dağıtım optimizasyonu ile
-              <strong> {savings.efficiencySavings.toFixed(0)} m³/gün</strong> tasarruf.
+              <strong> {tam(savings.efficiencySavings)} m³/gün</strong> tasarruf.
             </p>
           </div>
         </div>

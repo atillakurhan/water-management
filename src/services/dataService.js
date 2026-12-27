@@ -1,327 +1,259 @@
 /**
- * Portalın örnek verisi.
+ * Portalın veri katmanı.
  *
- * Buradaki değerler kurumların açıkladığı oranlardan yola çıkılarak hazırlanmış örneklerdir; canlı bir
- * kaynaktan gelmez. Fonksiyonlar gerçek bir servis varmış gibi Promise döndürür, böylece ileride
- * DSİ ya da DESKİ verisine bağlanırken yalnızca bu dosyanın değişmesi yeterli olur.
+ * Canlı gelenler: Akbaş Barajı (DESKİ, e-Devlet), hava ve yağış (Open-Meteo), Büyük Menderes akışı (GloFAS).
+ * Diğer barajlar için kurumların açıkladığı son ölçüm, kendi tarihi ve kaynağıyla tutulur.
+ * Canlı kaynağa ulaşılamazsa ekran boş kalmaz, bilinen son değer tarihiyle gösterilir.
  */
 
-const DENIZLI_WATER_ASSETS = {
-  dams: [
-    {
-      id: 1,
-      name: 'Akbaş Barajı',
-      lat: 37.7715,
-      lng: 29.0823,
-      currentLevel: 34, // Aralık 2025: %34 (2024'e göre %16 düşüş)
-      capacity: 51_000_000,
-      status: 'critical',
-      source: 'DSİ',
-      note: '2025 yılında %34 dolulukla başladı, önceki yıla göre %16 düşüş'
-    },
-    {
-      id: 2,
-      name: 'Gökpınar Kaynağı',
-      lat: 37.8521,
-      lng: 29.1523,
-      currentLevel: 68,
-      capacity: 15_000_000,
-      status: 'safe',
-      source: 'DSİ'
-    },
-    {
-      id: 3,
-      name: 'Işıklı Gölü',
-      lat: 38.0215,
-      lng: 29.2834,
-      currentLevel: 52,
-      capacity: 28_000_000,
-      status: 'risky',
-      source: 'DSİ'
-    },
-    {
-      id: 4,
-      name: 'Adıgüzel Barajı',
-      lat: 37.6543,
-      lng: 29.1234,
-      currentLevel: 38, // Kritik seviyede - 2026'da sadece 1 defa su verilecek
-      capacity: 120_000_000,
-      status: 'critical',
-      source: 'DSİ',
-      note: 'Büyük Menderes Havzası kritik barajlarından biri'
-    },
-    {
-      id: 5,
-      name: 'Cindere Barajı',
-      lat: 37.7234,
-      lng: 29.1834,
-      currentLevel: 22, // Kritik seviyede
-      capacity: 85_000_000,
-      status: 'critical',
-      source: 'DSİ',
-      note: 'Büyük Menderes Havzası kritik barajlarından biri'
-    },
-    {
-      id: 6,
-      name: 'Kemer Barajı',
-      lat: 37.6543,
-      lng: 29.2234,
-      currentLevel: 18, // Kritik seviyede
-      capacity: 95_000_000,
-      status: 'critical',
-      source: 'DSİ',
-      note: 'Büyük Menderes Havzası kritik barajlarından biri'
-    }
-  ],
-  wells: [
-    {
-      id: 'w1',
-      name: 'Merkez Kuyuları',
-      lat: 37.7763,
-      lng: 29.0864,
-      extractionRate: 85,
-      status: 'risky',
-      depth: 120,
-      source: 'DESKİ',
-      note: 'İçme suyunun %80\'i yeraltı kuyularından sağlanıyor (sürdürülebilir değil)'
-    },
-    {
-      id: 'w2',
-      name: 'Pamukkale Kuyuları',
-      lat: 37.9234,
-      lng: 29.1234,
-      extractionRate: 62,
-      status: 'critical', // 2020'den bu yana %35 azalma
-      depth: 95,
-      source: 'DESKİ',
-      note: '2020\'den bu yana doğal kaynaklar %35 azaldı'
-    },
-    {
-      id: 'w3',
-      name: 'OSB Kuyuları',
-      lat: 37.7432,
-      lng: 29.0523,
-      extractionRate: 93,
-      status: 'critical',
-      depth: 145,
-      source: 'DESKİ',
-      note: 'Yeraltı suyu çekimi obruk oluşumunu hızlandırıyor'
-    },
-    {
-      id: 'w4',
-      name: 'Çamlık Kuyuları',
-      lat: 37.8123,
-      lng: 29.1456,
-      extractionRate: 71,
-      status: 'risky',
-      depth: 110,
-      source: 'DESKİ'
-    }
-  ],
+const DENIZLI = { lat: 37.776, lng: 29.086 };
+const SARAYKOY = { lat: 37.925, lng: 28.875 };
+
+const BARAJ_API = 'https://atillakurhan.com/api/baraj';
+const HAVA_API = 'https://api.open-meteo.com/v1/forecast';
+const ARSIV_API = 'https://archive-api.open-meteo.com/v1/archive';
+const NEHIR_API = 'https://flood-api.open-meteo.com/v1/flood';
+
+export const DAMS = [
+  {
+    id: 'akbas',
+    name: 'Akbaş Barajı',
+    lat: 37.758,
+    lng: 29.388,
+    capacity: 24_450_000,
+    currentLevel: 69,
+    measuredAt: '2026-12-27',
+    source: 'DESKİ, e-Devlet',
+    use: 'Denizli merkezin içme suyu',
+  },
+  {
+    id: 'gokpinar',
+    name: 'Gökpınar Barajı',
+    lat: 37.785,
+    lng: 29.128,
+    capacity: 27_720_000,
+    currentLevel: 66,
+    measuredAt: '2026-08-15',
+    dateLabel: 'Ağustos 2026',
+    source: 'Yerel basın, DSİ verisi',
+    use: 'Sulama',
+  },
+  {
+    id: 'isikli',
+    name: 'Işıklı Gölü',
+    lat: 38.2338,
+    lng: 29.9009,
+    capacity: 237_800_000,
+    currentLevel: 51,
+    measuredAt: '2026-04-02',
+    source: 'DSİ 21. Bölge, AA',
+    use: '50.486 ha sulama',
+  },
+  {
+    id: 'cindere',
+    name: 'Cindere Barajı',
+    lat: 38.1153,
+    lng: 29.0346,
+    capacity: 82_000_000,
+    currentLevel: 26.6,
+    measuredAt: '2026-12-27',
+    source: 'barajdolulukoranlari.com',
+    use: 'Enerji ve sulama',
+  },
+  {
+    id: 'adiguzel',
+    name: 'Adıgüzel Barajı',
+    lat: 38.1587,
+    lng: 29.2058,
+    capacity: 1_076_000_000,
+    currentLevel: 21,
+    measuredAt: '2026-12-20',
+    dateLabel: 'Aralık 2026',
+    source: 'Yerel basın, DSİ verisi',
+    use: '94.825 ha sulama ve enerji',
+  },
+];
+
+/** Akbaş Barajı'nın basına ve e-Devlet'e yansıyan ölçümleri. */
+const AKBAS_HISTORY = [
+  { date: 'Nis 2025', level: 25 },
+  { date: 'Nis 2026', level: 56 },
+  { date: 'Ağu 2026', level: 94 },
+  { date: 'Eki 2026', level: 66 },
+  { date: 'Ara 2026', level: 69 },
+];
+
+/** Yıllık yağış, sıcaklık ve buharlaşma. ERA5 yeniden analizi, Denizli merkez. */
+const YEARLY_CLIMATE = [
+  [2010, 520, 18.4], [2011, 532, 16.5], [2012, 588, 17.8], [2013, 407, 17.5], [2014, 477, 18.0],
+  [2015, 517, 17.3], [2016, 386, 18.1], [2017, 450, 16.9], [2018, 425, 18.1], [2019, 410, 17.6],
+  [2020, 344, 17.6], [2021, 403, 17.6], [2022, 457, 16.7], [2023, 642, 17.6], [2024, 365, 19.2],
+  [2025, 423, 18.2], [2026, 710, 17.5],
+].map(([year, rainfall, avgTemp]) => ({ year: String(year), rainfall, avgTemp }));
+
+const POPULATION = 1_061_371; // TÜİK, Adrese Dayalı Nüfus Kayıt Sistemi
+const PER_CAPITA = 255;       // litre/kişi/gün, belediyelerin çektiği su, Türkiye ortalaması (TÜİK 2024)
+
+export const USAGE = {
+  population: POPULATION,
+  perCapitaConsumption: PER_CAPITA,
+  dailyConsumption: Math.round((POPULATION * PER_CAPITA) / 1000), // m³/gün, tahmin
+  leakageRate: 25.1,        // DESKİ Stratejik Planı
+  leakageTurkey: 31.6,      // 2024
+  leakageTarget: 25,        // 2028 yasal hedefi
+  preventedLoss: 11_474_315, // m³, DESKİ 2024
+  subscribers: 616_000,     // DESKİ, Kasım 2026
+  treatmentCapacity: 100_000, // m³/gün, Akbaş suyunu arıtan tesis
   irrigation: [
-    {
-      id: 'z1',
-      name: 'Çürüksu Ovası',
-      lat: 37.8823,
-      lng: 29.1834,
-      area: 12500,
-      efficiency: 48, // Türkiye ortalaması %50-52, OECD %70-85
-      status: 'risky',
-      source: 'DSİ',
-      irrigationMethod: 'traditional', // %61 geleneksel sulama (salma/karık)
-      note: 'Sulama randımanı %50 - suyun yarısı buharlaşma ve sızma ile kayboluyor'
-    },
-    {
-      id: 'z2',
-      name: 'Büyük Menderes',
-      lat: 37.7234,
-      lng: 29.2234,
-      area: 18200,
-      efficiency: 52, // Türkiye ortalaması
-      status: 'risky',
-      source: 'DSİ',
-      irrigationMethod: 'mixed', // Açık kanal sistemleri yaygın
-      note: '2026\'da kritik barajlardan sadece 1 defa su verilecek. Açık kanal sistemleri hala yaygın.'
-    },
-    {
-      id: 'z3',
-      name: 'Honaz Ovası',
-      lat: 37.7543,
-      lng: 29.3123,
-      area: 8900,
-      efficiency: 45, // OECD standartlarının çok altında
-      status: 'critical',
-      source: 'DSİ',
-      irrigationMethod: 'traditional',
-      note: 'Damla sulama oranı sadece %17, yağmurlama %22 (Türkiye geneli)'
-    }
-  ],
-  industrial: [
-    {
-      id: 'osb1',
-      name: 'Denizli OSB (DOSB)',
-      lat: 37.7432,
-      lng: 29.0523,
-      dailyUsage: 38000, // 13.85 milyon m³/yıl (2013) ≈ 38.000 m³/gün
-      annualUsage: 13_850_000, // 2013 verisi
-      recyclingRate: 4.1, // Türkiye ortalaması %4.1 (AB %20-40)
-      status: 'critical',
-      source: 'DESKİ',
-      treatmentCapacity: 30000, // m³/gün atıksu arıtma
-      recoveryCapacity: 42000, // m³/gün geri kazanım tesisi
-      note: 'Atıksu geri kazanım oranı AB standartlarının (%20-40) çok gerisinde'
-    },
-    {
-      id: 'osb2',
-      name: 'Tekstil Sektörü',
-      lat: 37.8034,
-      lng: 29.1234,
-      dailyUsage: 49300, // 18 milyon m³/yıl ≈ 49.300 m³/gün
-      annualUsage: 18_000_000, // Boyahane ve terbiye işletmeleri
-      recyclingRate: 4.1, // Türkiye ortalaması
-      status: 'critical',
-      source: 'DESKİ',
-      note: '1 kg tekstil ürünü için 95-400 litre su gerekiyor. Geri kazanım eksik.'
-    },
-    {
-      id: 'osb3',
-      name: 'Organize Sanayi Bölgesi 2',
-      lat: 37.7123,
-      lng: 29.0834,
-      dailyUsage: 19500,
-      recyclingRate: 4.1, // Türkiye ortalaması
-      status: 'risky',
-      source: 'DESKİ',
-      note: 'Geri kazanım oranı İsrail (%86) ve AB (%20-40) standartlarının çok altında'
-    }
-  ]
+    { year: '2025', volume: 260 },
+    { year: '2026', volume: 351 },
+  ],                        // milyon m³, DSİ
+  irrigatedShare: 44,       // tarım alanlarının sulanan bölümü, %
 };
 
-// Yıllık yağış ve sıcaklık
-const CLIMATE_DATA = {
-  rainfallTrend: [
-    { year: '2019', rainfall: 520, avgTemp: 16.2 },
-    { year: '2020', rainfall: 480, avgTemp: 16.8 },
-    { year: '2021', rainfall: 445, avgTemp: 17.1 },
-    { year: '2022', rainfall: 420, avgTemp: 17.5 },
-    { year: '2023', rainfall: 385, avgTemp: 17.9 },
-    { year: '2024', rainfall: 360, avgTemp: 18.2 }
-  ],
-  droughtIndex: 0.72, // 0-1 scale, higher = more severe
-  evaporationRate: 1450, // mm/year
-  // Büyük Menderes Havzası'nda 2021'den bu yana kısıtlı sulama programı uygulanıyor
-  // 2026 yılında kritik seviyedeki 5 barajdan sadece 1 defa su verilecek
-  restrictedIrrigation: true,
-  restrictedIrrigationYear: 2026
-};
+export const SOURCES = [
+  { name: 'DESKİ, e-Devlet', what: 'Akbaş Barajı doluluğu, canlı', url: 'https://www.turkiye.gov.tr/denizli-su-ve-kanalizasyon-idaresi-baraj-doluluk-oranlari-sorgulama' },
+  { name: 'Open-Meteo', what: 'Hava, yağış ve yıllık iklim (ERA5), canlı', url: 'https://open-meteo.com' },
+  { name: 'Copernicus GloFAS', what: 'Büyük Menderes akışı, günlük model', url: 'https://global-flood.emergency.copernicus.eu' },
+  { name: 'DESKİ Stratejik Plan', what: 'Şebeke su kaybı', url: 'https://deski.gov.tr/stratejik-plan' },
+  { name: 'TÜİK', what: 'Nüfus ve kişi başı çekilen su', url: 'https://data.tuik.gov.tr' },
+  { name: 'DSİ', what: 'Işıklı, Adıgüzel ve Gökpınar doluluğu, sulama suyu', url: 'https://www.dsi.gov.tr' },
+];
 
-// Tarımsal sulama
-const AGRICULTURAL_DATA = {
-  irrigationEfficiency: {
-    turkeyAverage: 50, // %50-52 Türkiye ortalaması
-    oecdStandard: 75, // %70-85 OECD/AB standartları
-    denizli: 50, // Denizli özelinde veri yok, Türkiye ortalaması kullanılıyor
-  },
-  irrigationMethods: {
-    traditional: 61, // %61 salma/geleneksel sulama (randıman %40-60)
-    pressurized: 39, // %39 basınçlı sulama (DSİ işletmesindeki alanlar)
-    drip: 17, // %17 damla sulama (randıman %85-95)
-    sprinkler: 22, // %22 yağmurlama sulama
-  },
-  // Geleneksel sulamada: 1 m³ su için 2 m³ su kullanılıyor (randıman %50)
-  // Damla sulama ile %60-65 su tasarrufu sağlanabilir
-  waterLoss: {
-    evaporation: 30, // %30 buharlaşma kaybı
-    infiltration: 20, // %20 sızma kaybı
-    distribution: 10, // %10 dağıtım kaybı
-  },
-  // DSİ sulama tesislerinde sulama oranı (fiilen sulanan/sulamaya açılan): %68 Türkiye ortalaması
-  // Bazı bölgelerde %30'a kadar düşüyor
-  dsiIrrigationRate: 68, // %68 Türkiye ortalaması
-  // Denizli'de DSİ tarafından işletilen 75+ sulama tesisi var
-  dsiFacilitiesCount: 75
-};
+export function levelStatus(level) {
+  if (level < 40) return 'critical';
+  if (level < 60) return 'risky';
+  return 'safe';
+}
 
-// Nüfus
-const POPULATION_DATA = {
-  current: 1_065_000,
-  growthRate: 1.8,
-  projection2025: 1_084_000,
-  projection2030: 1_185_000,
-  urbanRatio: 0.78
-};
+const withStatus = (dam) => ({ ...dam, status: levelStatus(dam.currentLevel) });
 
-// Şebeke ve tüketim
-const CONSUMPTION_DATA = {
-  dailyConsumption: 185_000, // m³/day
-  perCapitaConsumption: 174, // litre/kişi/gün = günlük tüketim / nüfus
-  sectors: {
-    residential: 42,
-    industrial: 28,
-    agricultural: 25,
-    municipal: 5
-  },
-  leakageRate: 33.5, // Türkiye ortalaması %33.5 (2021), hedef %25 (2028)
-  // Singapur %4, Danimarka %6, Hollanda %6, Almanya %7, OECD ortalaması %8
-  physicalLossRate: 20.1, // Fiziki kayıplar %60 (33.5 * 0.6)
-  administrativeLossRate: 13.4, // İdari kayıplar %40 (33.5 * 0.4)
-  activeSensors: 487,
-  networkLength: 3200, // km
-  groundwaterUsage: 80, // İçme suyunun %80'i yeraltı kuyularından (sürdürülebilir değil)
-  // 2018 TÜİK: Kaynaklardan 6.19 milyon m³ çekilirken, faturalandırılan 4.05 milyon m³
-  // Yani çekilen suyun yaklaşık 1/3'ü tüketiciye ulaşmadan kayboluyor
-};
+async function getJson(url, timeout = 8000) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+  if (!response.ok) throw new Error(`${response.status} ${new URL(url).hostname}`);
+  return response.json();
+}
 
-const respond = (payload, delay = 150) =>
-  new Promise((resolve) => setTimeout(() => resolve(payload), delay));
+const query = (base, params) => `${base}?${new URLSearchParams(params)}`;
+const round = (value, digits = 1) => Number(value.toFixed(digits));
+const isoDay = (date) => date.toISOString().slice(0, 10);
+
+/** Aynı istek sayfa değiştikçe tekrarlanmasın diye sonuç yarım saat saklanır. */
+const cache = new Map();
+function once(key, load, ttl = 30 * 60 * 1000) {
+  return () => {
+    const hit = cache.get(key);
+    if (hit && Date.now() - hit.at < ttl) return hit.value;
+    const value = load();
+    cache.set(key, { at: Date.now(), value });
+    value.catch(() => cache.delete(key));
+    return value;
+  };
+}
+
+async function loadDams() {
+  try {
+    const akbas = await getJson(BARAJ_API);
+    if (typeof akbas.doluluk !== 'number') throw new Error('Beklenmeyen yanıt');
+    return DAMS.map((dam) => withStatus(dam.id === 'akbas'
+      ? { ...dam, currentLevel: akbas.doluluk, capacity: akbas.kapasite, measuredAt: akbas.tarih, live: akbas.canli }
+      : dam));
+  } catch {
+    return DAMS.map(withStatus);
+  }
+}
+
+async function loadWeather() {
+  const data = await getJson(query(HAVA_API, {
+    latitude: DENIZLI.lat,
+    longitude: DENIZLI.lng,
+    current: 'temperature_2m,relative_humidity_2m,precipitation',
+    daily: 'precipitation_sum,et0_fao_evapotranspiration',
+    past_days: 30,
+    forecast_days: 7,
+    timezone: 'Europe/Istanbul',
+  }));
+  const today = data.current.time.slice(0, 10);
+  const days = data.daily.time.map((date, i) => ({
+    date,
+    label: `${date.slice(8)}.${date.slice(5, 7)}`,
+    rain: data.daily.precipitation_sum[i] ?? 0,
+    evaporation: data.daily.et0_fao_evapotranspiration[i] ?? 0,
+    forecast: date > today,
+  }));
+  const past = days.filter((d) => !d.forecast);
+  return {
+    temperature: data.current.temperature_2m,
+    humidity: data.current.relative_humidity_2m,
+    days,
+    rain30: round(past.reduce((sum, d) => sum + d.rain, 0)),
+    evaporation30: round(past.reduce((sum, d) => sum + d.evaporation, 0)),
+    rainNext7: round(days.filter((d) => d.forecast).reduce((sum, d) => sum + d.rain, 0)),
+  };
+}
+
+/** Geçmiş yıllar değişmediği için dosyada durur, yalnızca içinde bulunulan yıl sorulur. */
+async function loadClimate() {
+  const now = new Date();
+  const year = String(now.getFullYear());
+  const end = isoDay(new Date(now.getTime() - 2 * 86_400_000));
+  if (!end.startsWith(year)) return YEARLY_CLIMATE;
+  try {
+    const { daily } = await getJson(query(ARSIV_API, {
+      latitude: DENIZLI.lat,
+      longitude: DENIZLI.lng,
+      start_date: `${year}-01-01`,
+      end_date: end,
+      daily: 'precipitation_sum,temperature_2m_mean',
+      timezone: 'Europe/Istanbul',
+    }));
+    const temps = daily.temperature_2m_mean.filter((t) => t !== null);
+    const current = {
+      year,
+      rainfall: Math.round(daily.precipitation_sum.reduce((sum, v) => sum + (v ?? 0), 0)),
+      avgTemp: round(temps.reduce((sum, v) => sum + v, 0) / temps.length),
+    };
+    return [...YEARLY_CLIMATE.filter((y) => y.year !== year), current];
+  } catch {
+    return YEARLY_CLIMATE;
+  }
+}
+
+async function loadRiver() {
+  const { daily } = await getJson(query(NEHIR_API, {
+    latitude: SARAYKOY.lat,
+    longitude: SARAYKOY.lng,
+    daily: 'river_discharge',
+    past_days: 30,
+    forecast_days: 1,
+  }));
+  const flow = daily.river_discharge.filter((v) => v !== null);
+  return { today: round(flow.at(-1)), monthAgo: round(flow[0]), ...SARAYKOY };
+}
 
 export const DataService = {
-  fetchDamLevels: () => respond({ data: DENIZLI_WATER_ASSETS.dams }),
-  fetchWaterUsage: () => respond(CONSUMPTION_DATA),
-  fetchClimateData: () => respond(CLIMATE_DATA),
-  fetchPopulationData: () => respond(POPULATION_DATA),
-  fetchGroundwaterData: () => respond({ wells: DENIZLI_WATER_ASSETS.wells }),
-  fetchIrrigationData: () => respond({
-    zones: DENIZLI_WATER_ASSETS.irrigation,
-    efficiency: AGRICULTURAL_DATA.irrigationEfficiency,
-    methods: AGRICULTURAL_DATA.irrigationMethods,
-  }),
-  fetchAgriculturalEfficiency: () => respond(AGRICULTURAL_DATA),
-  fetchIndustrialData: () => respond({
-    zones: DENIZLI_WATER_ASSETS.industrial,
-    turkeyRecyclingRate: 4.1,
-    euAverage: 30,
-  }),
+  fetchDams: once('dams', loadDams),
+  fetchWeather: once('weather', loadWeather),
+  fetchClimate: once('climate', loadClimate),
+  fetchRiver: once('river', loadRiver),
+  akbasHistory: AKBAS_HISTORY,
 
-  /** Ana hattaki akış. Göstergenin hareketi görülsün diye 1250 L/s çevresinde oynar. */
-  fetchFlowRate: () => respond({
-    flowRate: Math.round(1250 + (Math.random() * 100 - 50)),
-    location: 'Merkez isale hattı',
-  }),
-
-  /** Dört önlemin günlük tasarrufa katkısı (m³). */
-  calculateSavings(currentUsage, leakageRate, efficiencyImprovements = {}) {
+  /** Dört önlemin günlük tasarrufa katkısı (m³). Oranlar varsayımdır. */
+  calculateSavings(currentUsage, leakageRate, improvements = {}) {
     const {
       leakageReduction = 0.25, // kaçağın dörtte biri onarılır
       efficiencyGain = 0.12,
-      greywaterReuse = 0.08,    // konut tüketiminden
-      smartIrrigation = 0.15    // tarım tüketiminden
-    } = efficiencyImprovements;
+      greywaterReuse = 0.08,   // konut tüketiminden
+      smartIrrigation = 0.15,  // bahçe ve park sulamasından
+      residentialShare = 0.42,
+      irrigationShare = 0.25,
+    } = improvements;
 
-    const currentLeakage = (currentUsage * leakageRate) / 100;
-
-    const leakageSavings = currentLeakage * leakageReduction;
-
+    const leakageSavings = ((currentUsage * leakageRate) / 100) * leakageReduction;
     const efficiencySavings = currentUsage * efficiencyGain;
-
-    const residentialUsage = (currentUsage * 0.42);
-    const greywaterSavings = residentialUsage * greywaterReuse;
-
-    const agriculturalUsage = (currentUsage * 0.25);
-    const irrigationSavings = agriculturalUsage * smartIrrigation;
-
+    const greywaterSavings = currentUsage * residentialShare * greywaterReuse;
+    const irrigationSavings = currentUsage * irrigationShare * smartIrrigation;
     const totalSavings = leakageSavings + efficiencySavings + greywaterSavings + irrigationSavings;
-    const newUsage = currentUsage - totalSavings;
 
     return {
       leakageSavings,
@@ -329,8 +261,15 @@ export const DataService = {
       greywaterSavings,
       irrigationSavings,
       totalSavings,
-      newUsage,
-      savingsPercentage: (totalSavings / currentUsage) * 100
+      newUsage: currentUsage - totalSavings,
+      savingsPercentage: currentUsage ? (totalSavings / currentUsage) * 100 : 0,
     };
-  }
+  },
 };
+
+/** Endüstri ekranı bir öneri taslağıdır, tesis bazında açık veri olmadığı için rakamları örnektir. */
+export const SAMPLE_INDUSTRY = [
+  { id: 'osb1', name: 'Organize sanayi', dailyUsage: 38_000, recyclingRate: 4.1 },
+  { id: 'osb2', name: 'Boyahane ve terbiye', dailyUsage: 49_300, recyclingRate: 4.1 },
+  { id: 'osb3', name: 'Diğer tesisler', dailyUsage: 19_500, recyclingRate: 4.1 },
+];

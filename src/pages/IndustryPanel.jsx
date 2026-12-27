@@ -1,15 +1,12 @@
 import React, { useState } from 'react';
 import { Factory, TrendingUp, TrendingDown, AlertTriangle, Target, Zap, BarChart3, Award, Droplets } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
-import { DataService } from '../services/dataService';
-import useRealTimeData from '../hooks/useRealTimeData';
-import LoadingState from '../components/LoadingState';
+import { SAMPLE_INDUSTRY } from '../services/dataService';
 import PDFExport from '../components/PDFExport';
+import SampleBadge from '../components/SampleBadge';
 import { useTheme } from '../contexts/ThemeContext';
 
 function IndustryPanel() {
-  const { data: industrialData, loading } = useRealTimeData(DataService.fetchIndustrialData);
-  const { data: usageData } = useRealTimeData(DataService.fetchWaterUsage);
   const { theme } = useTheme();
 
   const [selectedZone, setSelectedZone] = useState(0);
@@ -18,37 +15,8 @@ function IndustryPanel() {
   const textColor = isDark ? '#e5e7eb' : '#374151';
   const gridColor = isDark ? '#4b5563' : '#e5e7eb';
 
-  if (loading) return <LoadingState />;
-
-  if (!industrialData) {
-    return (
-      <div className="container mx-auto px-4 py-6">
-        <div className="text-center">
-          <Factory className="w-16 h-16 mx-auto text-gray-400 mb-4" />
-          <p className="text-gray-600 dark:text-gray-400">Veri yükleniyor...</p>
-        </div>
-      </div>
-    );
-  }
-
-  const zones = industrialData.zones || [];
-
-  if (zones.length === 0) {
-    return (
-      <div className="container mx-auto px-4 py-6">
-        <div className="text-center">
-          <Factory className="w-16 h-16 mx-auto text-gray-400 mb-4" />
-          <p className="text-gray-600 dark:text-gray-400">Endüstri verisi yükleniyor...</p>
-        </div>
-      </div>
-    );
-  }
-
-  const currentZone = zones[selectedZone] || zones[0];
-
-  if (!currentZone) {
-    return <LoadingState />;
-  }
+  const zones = SAMPLE_INDUSTRY;
+  const currentZone = zones[selectedZone];
 
   // Benchmarking data
   const benchmarkingData = zones.map((zone, idx) => ({
@@ -91,7 +59,7 @@ function IndustryPanel() {
       icon: <Zap />,
       title: 'Gri Su Sistemi Kurulumu',
       impact: 'Yüksek',
-      savings: `${((currentZone?.dailyUsage || 0) * 0.15).toFixed(0)} m³/gün`,
+      savings: `${Math.round(currentZone.dailyUsage * 0.15).toLocaleString('tr-TR')} m³/gün`,
       cost: 'Orta',
       roi: '18 ay'
     },
@@ -99,7 +67,7 @@ function IndustryPanel() {
       icon: <Target />,
       title: 'Kapalı Devre Soğutma',
       impact: 'Orta',
-      savings: `${((currentZone?.dailyUsage || 0) * 0.08).toFixed(0)} m³/gün`,
+      savings: `${Math.round(currentZone.dailyUsage * 0.08).toLocaleString('tr-TR')} m³/gün`,
       cost: 'Yüksek',
       roi: '24 ay'
     },
@@ -107,7 +75,7 @@ function IndustryPanel() {
       icon: <TrendingUp />,
       title: 'Tüketim Optimizasyonu',
       impact: 'Yüksek',
-      savings: `${((currentZone?.dailyUsage || 0) * 0.12).toFixed(0)} m³/gün`,
+      savings: `${Math.round(currentZone.dailyUsage * 0.12).toLocaleString('tr-TR')} m³/gün`,
       cost: 'Düşük',
       roi: '6 ay'
     }
@@ -121,7 +89,8 @@ function IndustryPanel() {
         </div>
         <Factory className="w-16 h-16 mx-auto text-blue-600 dark:text-blue-400 mb-4" />
         <h2 className="text-3xl font-bold text-blue-900 dark:text-blue-100 mb-2">Endüstri / OSB Paneli</h2>
-        <p className="text-gray-600 dark:text-gray-400">Benchmarking, optimizasyon ve sürdürülebilirlik</p>
+        <p className="text-gray-600 dark:text-gray-400">Karşılaştırma, geri kazanım ve tasarruf önerileri</p>
+        <SampleBadge>Tesis bazında açık veri olmadığı için bu ekrandaki rakamlar örnektir.</SampleBadge>
       </div>
 
       {/* Zone Selector */}
@@ -140,7 +109,7 @@ function IndustryPanel() {
             >
               <p className="font-semibold">{zone?.name || `Bölge ${idx + 1}`}</p>
               <p className="text-sm text-gray-600 dark:text-gray-400">
-                {((zone?.dailyUsage || 0) / 1000).toFixed(0)}K m³/gün
+                {((zone?.dailyUsage || 0) / 1000).toFixed(0)} bin m³/gün
               </p>
             </button>
           ))}
@@ -155,7 +124,7 @@ function IndustryPanel() {
             <span className="text-sm text-gray-600 dark:text-gray-400">Günlük Kullanım</span>
           </div>
           <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-            {((currentZone?.dailyUsage || 0) / 1000).toFixed(1)}K
+            {((currentZone?.dailyUsage || 0) / 1000).toFixed(1).replace('.', ',')} bin
           </p>
           <p className="text-xs text-gray-500 dark:text-gray-400">m³/gün</p>
         </div>
@@ -165,7 +134,7 @@ function IndustryPanel() {
             <span className="text-sm text-gray-600 dark:text-gray-400">Geri Dönüşüm</span>
           </div>
           <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-            %{currentZone?.recyclingRate || 0}
+            %{String(currentZone.recyclingRate).replace('.', ',')}
           </p>
           <p className="text-xs text-gray-500 dark:text-gray-400">
             {(currentZone?.recyclingRate || 0) < 60 ? '↓ Hedef: %60' : '✓ İyi'}

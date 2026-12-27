@@ -1,247 +1,151 @@
 import React, { useMemo, useState } from 'react';
-import { Droplets, Activity, Gauge, AlertCircle, MapPin, AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
-import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
-import { DataService } from '../services/dataService';
+import { Droplets, Waves, CloudRain, AlertCircle, MapPin, AlertTriangle, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, Cell, XAxis, YAxis, Tooltip } from 'recharts';
+import { DataService, SOURCES, USAGE } from '../services/dataService';
 import { averageLevel } from '../services/simulation';
 import useRealTimeData from '../hooks/useRealTimeData';
+import { useTheme } from '../contexts/ThemeContext';
 import AdvancedMap from '../components/AdvancedMap';
 import StatCard from '../components/StatCard';
+import SourceNote, { formatDate } from '../components/SourceNote';
 import LoadingState from '../components/LoadingState';
 import PDFExport from '../components/PDFExport';
-import ComparisonChart from '../components/ComparisonChart';
 
-const CRITICAL_LEVEL = 40;
+const CARD = 'bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl p-6';
+const number = (value, digits = 0) => value.toLocaleString('tr-TR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const percent = (value) => `%${value.toLocaleString('tr-TR', { maximumFractionDigits: 1 })}`;
 
-function buildAlerts(dams, usage) {
+function buildAlerts(dams) {
   const alerts = dams
-    .filter((dam) => dam.currentLevel < CRITICAL_LEVEL)
+    .filter((dam) => dam.status === 'critical')
     .map((dam) => ({
-      id: `dam-${dam.id}`,
+      id: dam.id,
       type: 'critical',
-      title: `${dam.name} kritik seviyede`,
-      message: `Doluluk %${dam.currentLevel}${dam.note ? `. ${dam.note}` : ''}`,
+      title: `${dam.name} düşük seviyede`,
+      message: `Doluluk ${percent(dam.currentLevel)}. ${dam.use}.`,
     }));
-
-  if (usage.leakageRate > 25) {
+  if (USAGE.leakageRate > USAGE.leakageTarget) {
     alerts.push({
       id: 'leakage',
       type: 'warning',
-      title: 'Kaçak oranı hedefin üzerinde',
-      message: `Oran %${usage.leakageRate}, 2028 hedefi %25`,
-    });
-  }
-  if (usage.groundwaterUsage >= 80) {
-    alerts.push({
-      id: 'groundwater',
-      type: 'warning',
-      title: 'Yeraltı suyuna bağımlılık yüksek',
-      message: `İçme suyunun %${usage.groundwaterUsage}'i kuyulardan geliyor`,
+      title: 'Şebeke kaybı hedefin sınırında',
+      message: `Kayıp ${percent(USAGE.leakageRate)}, 2028 hedefi ${percent(USAGE.leakageTarget)}.`,
     });
   }
   return alerts;
 }
 
 function Dashboard() {
-  const { data: damData, loading: damLoading } = useRealTimeData(DataService.fetchDamLevels);
-  const { data: usageData, loading: usageLoading } = useRealTimeData(DataService.fetchWaterUsage);
-  const { data: groundwater } = useRealTimeData(DataService.fetchGroundwaterData);
-  const { data: irrigation } = useRealTimeData(DataService.fetchIrrigationData);
-  const { data: industrial } = useRealTimeData(DataService.fetchIndustrialData);
-  const { data: flowRateData } = useRealTimeData(DataService.fetchFlowRate, 4000);
-  const [alertsExpanded, setAlertsExpanded] = useState(true);
+  const { data: dams, loading } = useRealTimeData(DataService.fetchDams);
+  const { data: weather, loading: weatherLoading } = useRealTimeData(DataService.fetchWeather);
+  const { data: river } = useRealTimeData(DataService.fetchRiver);
 
-  const alerts = useMemo(
-    () => (damData && usageData ? buildAlerts(damData.data, usageData) : []),
-    [damData, usageData],
-  );
+  const alerts = useMemo(() => (dams ? buildAlerts(dams) : []), [dams]);
 
-  if (damLoading || usageLoading) return <LoadingState />;
+  if (loading) return <LoadingState />;
 
-  // Haritada hepsi aynı listede gösterilir
-  const allSources = [
-    ...(damData?.data || []).map(d => ({ ...d, type: 'dam' })),
-    ...(groundwater?.wells || []).map(w => ({ ...w, name: w.name, currentLevel: w.extractionRate, type: 'well' })),
-    ...(irrigation?.zones || []).map(z => ({ ...z, name: z.name, currentLevel: z.efficiency, type: 'irrigation' })),
-    ...(industrial?.zones || []).map(i => ({ ...i, name: i.name, currentLevel: i.recyclingRate, type: 'industrial' }))
-  ];
-
-  const dams = damData?.data || [];
-  const avgLevel = averageLevel(dams);
-  const { dailyConsumption, leakageRate, perCapitaConsumption, activeSensors, networkLength, groundwaterUsage } = usageData;
-
-  const comparisonData = [
-    { name: 'Kaçak oranı', denizli: leakageRate, turkiye: 33.5 },
-    { name: 'Baraj doluluğu', denizli: avgLevel, turkiye: 45, higherIsBetter: true },
-    { name: 'Yeraltı suyu kullanımı', denizli: groundwaterUsage, turkiye: 65 },
+  const akbas = dams.find((d) => d.id === 'akbas');
+  const mapSources = [
+    ...dams.map((d) => ({ ...d, type: 'dam' })),
+    ...(river ? [{ id: 'menderes', name: 'Büyük Menderes, Sarayköy', type: 'river', status: 'safe', flow: river.today, lat: river.lat, lng: river.lng, source: 'GloFAS modeli', live: true }] : []),
   ];
 
   return (
     <div id="dashboard-content" className="container mx-auto px-4 py-6 space-y-6">
       <div className="text-center mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <div></div>
-          <div className="flex items-center gap-2">
-            <PDFExport elementId="dashboard-content" filename="denizli-su-raporu" />
-          </div>
+        <div className="mb-4 flex justify-end">
+          <PDFExport elementId="dashboard-content" filename="denizli-su-raporu" />
         </div>
         <h2 className="text-3xl md:text-4xl font-bold text-blue-900 dark:text-blue-100 mb-2">Denizli Su Kaynakları</h2>
-        <p className="text-gray-600 dark:text-gray-400">Baraj, kuyu, sulama ve sanayi tek ekranda</p>
+        <p className="text-gray-600 dark:text-gray-400">Baraj, nehir ve yağış tek ekranda</p>
       </div>
 
-      {alerts.length > 0 && (
-        <div className={`bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl border-2 border-red-200 dark:border-red-800 overflow-hidden ${alertsExpanded ? '' : 'pb-0'}`}>
-          <button
-            onClick={() => setAlertsExpanded(!alertsExpanded)}
-            className={`w-full p-2 flex items-center justify-between hover:bg-red-50/50 dark:hover:bg-red-900/10 transition-colors ${alertsExpanded ? 'rounded-t-2xl' : 'rounded-2xl'}`}
-          >
-            <div className="flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
-              <h3 className="text-sm font-bold text-gray-800 dark:text-gray-200">
-                Uyarılar
-              </h3>
-              <span className="bg-red-500 text-white text-xs font-bold px-1 py-0.5 rounded-full">
-                {alerts.length}
-              </span>
-            </div>
-            {alertsExpanded ? (
-              <ChevronUp className="w-4 h-4 text-gray-600 dark:text-gray-400" />
-            ) : (
-              <ChevronDown className="w-4 h-4 text-gray-600 dark:text-gray-400" />
-            )}
-          </button>
+      {alerts.length > 0 && <Alerts alerts={alerts} />}
 
-          {alertsExpanded && (
-            <div className="px-2 pb-2 space-y-1 max-h-[180px] overflow-y-auto">
-              {alerts.map(alert => (
-                <div
-                  key={alert.id}
-                  className={`p-1.5 rounded border-l-4 flex items-start gap-1.5 ${
-                    alert.type === 'critical'
-                      ? 'bg-red-50/50 dark:bg-red-900/10 border-red-500'
-                      : 'bg-orange-50/50 dark:bg-orange-900/10 border-orange-500'
-                  }`}
-                >
-                  <AlertTriangle className={`w-3 h-3 flex-shrink-0 mt-0.5 ${
-                    alert.type === 'critical' ? 'text-red-600' : 'text-orange-600'
-                  }`} />
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-semibold text-xs text-gray-800 dark:text-gray-200 leading-tight">{alert.title}</h4>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 leading-snug">{alert.message}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           icon={<Droplets />}
-          title="Ortalama Doluluk"
-          value={avgLevel}
-          animated={true}
-          status={avgLevel < CRITICAL_LEVEL ? 'critical' : 'normal'}
-          subtitle={`${dams.length} baraj ve göl, kapasiteye göre`}
+          title="Akbaş Barajı"
+          value={akbas.currentLevel}
+          prefix="%"
+          live={akbas.live}
+          status={akbas.status}
+          subtitle={`DESKİ, ${formatDate(akbas.measuredAt)}. Şehrin içme suyu`}
         />
         <StatCard
-          icon={<Activity />}
-          title="Günlük Tüketim"
-          value={dailyConsumption / 1000}
-          animated={true}
-          status="normal"
-          subtitle={`Kişi başı ${perCapitaConsumption} L • ${activeSensors} sensör`}
+          icon={<Waves />}
+          title="Büyük Menderes akışı"
+          value={river?.today}
+          decimals={1}
+          suffix=" m³/s"
+          live={Boolean(river)}
+          subtitle={river ? `Sarayköy, günlük model. Bir ay önce ${number(river.monthAgo, 1)}` : 'Sarayköy, günlük model'}
         />
         <StatCard
-          icon={<Gauge />}
-          title="Anlık Akış"
-          value={flowRateData?.flowRate || 0}
-          animated={true}
-          status="normal"
-          subtitle={flowRateData?.location}
+          icon={<CloudRain />}
+          title="Son 30 günde yağış"
+          value={weather?.rain30}
+          decimals={1}
+          suffix=" mm"
+          live={Boolean(weather)}
+          subtitle={weather ? `Önümüzdeki 7 gün: ${number(weather.rainNext7, 1)} mm. Şu an ${number(weather.temperature)}°C` : 'Open-Meteo'}
         />
         <StatCard
           icon={<AlertCircle />}
-          title="Kaçak Oranı"
-          value={leakageRate}
-          animated={true}
-          status="critical"
-          subtitle={`Hedef: %25 (2028) • ${networkLength} km şebeke`}
+          title="Şebeke su kaybı"
+          value={USAGE.leakageRate}
+          decimals={1}
+          prefix="%"
+          subtitle={`DESKİ Stratejik Planı. Türkiye ortalaması ${percent(USAGE.leakageTurkey)}`}
         />
       </div>
 
-      <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl p-6">
+      <div className={CARD}>
         <h3 className="text-xl font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center justify-between">
           <span className="flex items-center">
             <MapPin className="w-6 h-6 mr-2 text-blue-600" />
-            Tüm Su Varlıkları
+            Barajlar ve nehir
           </span>
-          <span className="text-sm font-normal text-gray-600 dark:text-gray-400">{allSources.length} Kaynak</span>
+          <span className="text-sm font-normal text-gray-600 dark:text-gray-400">{mapSources.length} nokta</span>
         </h3>
-        <AdvancedMap sources={allSources} />
+        <AdvancedMap sources={mapSources} />
       </div>
 
-      <ComparisonChart
-        data={comparisonData}
-        title="Denizli ve Türkiye ortalaması"
-        unit="%"
-      />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <DamList dams={dams} />
+        <RainChart weather={weather} loading={weatherLoading} />
+      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <WaterSourcesList sources={dams} />
-        <UsageBreakdown sectors={usageData.sectors} />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <LossComparison />
+        <SourceList />
       </div>
     </div>
   );
 }
 
-function WaterSourcesList({ sources }) {
-  const [expanded, setExpanded] = useState(true);
+function Alerts({ alerts }) {
+  const [open, setOpen] = useState(true);
 
   return (
-    <div className={`bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl border-2 border-blue-200 dark:border-blue-800 overflow-hidden ${expanded ? '' : 'pb-0'}`}>
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className={`w-full p-2 flex items-center justify-between hover:bg-blue-50/50 dark:hover:bg-blue-900/10 transition-colors ${expanded ? 'rounded-t-2xl' : 'rounded-2xl'}`}
-      >
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <Droplets className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-          <h3 className="text-sm font-bold text-gray-800 dark:text-gray-200">
-            Baraj ve Göller
-          </h3>
-          <span className="bg-blue-500 text-white text-xs font-bold px-1 py-0.5 rounded-full">
-            {sources.length}
-          </span>
-        </div>
-        {expanded ? (
-          <ChevronUp className="w-4 h-4 text-gray-600 dark:text-gray-400" />
-        ) : (
-          <ChevronDown className="w-4 h-4 text-gray-600 dark:text-gray-400" />
-        )}
+    <div className="overflow-hidden rounded-2xl border-2 border-red-200 bg-white/80 shadow-xl backdrop-blur-lg dark:border-red-800 dark:bg-gray-800/80">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between px-4 py-3 text-left">
+        <span className="flex items-center gap-2 text-sm font-bold text-gray-800 dark:text-gray-200">
+          <AlertTriangle className="h-4 w-4 text-red-600 dark:text-red-400" />
+          Uyarılar
+          <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-xs text-white">{alerts.length}</span>
+        </span>
+        {open ? <ChevronUp className="h-4 w-4 text-gray-500" /> : <ChevronDown className="h-4 w-4 text-gray-500" />}
       </button>
-
-      {expanded && (
-        <div className="px-2 pb-2 space-y-1">
-          {sources.map((src) => (
-            <div key={src.id} className={`p-1.5 rounded border-l-4 flex items-center justify-between ${
-              src.status === 'critical' ? 'bg-red-50/50 dark:bg-red-900/10 border-red-500' :
-              src.status === 'risky' ? 'bg-orange-50/50 dark:bg-orange-900/10 border-orange-500' :
-              'bg-blue-50/50 dark:bg-blue-900/10 border-blue-500'
-            }`}>
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-xs text-gray-800 dark:text-gray-200 leading-tight">{src.name}</p>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">{(src.capacity / 1000000).toFixed(1)}M m³ kapasite</p>
-                {src.note && (
-                  <p className="text-xs text-orange-600 dark:text-orange-400 mt-0.5 italic leading-snug">{src.note}</p>
-                )}
-              </div>
-              <p className={`text-base font-bold ml-2 flex-shrink-0 ${
-                src.status === 'critical' ? 'text-red-600' :
-                src.status === 'risky' ? 'text-orange-600' :
-                'text-green-600'
-              }`}>
-                %{src.currentLevel}
-              </p>
+      {open && (
+        <div className="grid gap-2 px-4 pb-4 md:grid-cols-3">
+          {alerts.map((alert) => (
+            <div
+              key={alert.id}
+              className={`rounded-lg px-3 py-2 ${alert.type === 'critical' ? 'bg-red-50 dark:bg-red-900/20' : 'bg-orange-50 dark:bg-orange-900/20'}`}
+            >
+              <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-200">{alert.title}</h4>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{alert.message}</p>
             </div>
           ))}
         </div>
@@ -250,35 +154,128 @@ function WaterSourcesList({ sources }) {
   );
 }
 
-function UsageBreakdown({ sectors }) {
-  const data = Object.entries(sectors).map(([key, value]) => ({
-    name: key === 'residential' ? 'Konut' : key === 'industrial' ? 'Sanayi' : key === 'agricultural' ? 'Tarım' : 'Belediye',
-    value
-  }));
+const LEVEL_COLOR = { critical: 'bg-red-500', risky: 'bg-orange-500', safe: 'bg-emerald-500' };
 
-  const COLORS = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b'];
+function DamList({ dams }) {
+  const sorted = [...dams].sort((a, b) => b.currentLevel - a.currentLevel);
 
   return (
-    <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl p-6">
-      <h3 className="text-lg font-bold text-gray-800 dark:text-gray-200 mb-4">Tüketim Dağılımı</h3>
-      <ResponsiveContainer width="100%" height={250}>
-        <PieChart>
-          <Pie
-            data={data}
-            cx="50%"
-            cy="50%"
-            labelLine={false}
-            label={({ name, value }) => `${name}: %${value}`}
-            outerRadius={80}
-            dataKey="value"
-          >
-            {data.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={COLORS[index]} />
-            ))}
-          </Pie>
-          <Tooltip />
-        </PieChart>
-      </ResponsiveContainer>
+    <div className={CARD}>
+      <h3 className="text-lg font-bold text-gray-800 dark:text-gray-200">Baraj ve göl dolulukları</h3>
+      <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
+        Kapasiteye göre ortalama {percent(averageLevel(dams))}. Ölçüm tarihleri farklıdır.
+      </p>
+      <ul className="space-y-4">
+        {sorted.map((dam) => (
+          <li key={dam.id}>
+            <div className="mb-1 flex items-baseline justify-between gap-3">
+              <span className="font-semibold text-gray-800 dark:text-gray-200">{dam.name}</span>
+              <span className="text-lg font-bold tabular-nums text-gray-900 dark:text-gray-100">{percent(dam.currentLevel)}</span>
+            </div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+              <div className={`h-full rounded-full ${LEVEL_COLOR[dam.status]}`} style={{ width: `${dam.currentLevel}%` }} />
+            </div>
+            <div className="mt-1 flex flex-wrap justify-between gap-x-3">
+              <span className="text-xs text-gray-600 dark:text-gray-400">
+                {number(dam.capacity / 1e6, 1)} milyon m³. {dam.use}
+              </span>
+              <SourceNote source={dam.source} date={dam.dateLabel || formatDate(dam.measuredAt)} live={dam.live} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function RainChart({ weather, loading }) {
+  const { theme } = useTheme();
+  const text = theme === 'dark' ? '#d1d5db' : '#4b5563';
+
+  return (
+    <div className={`${CARD} flex flex-col`}>
+      <h3 className="text-lg font-bold text-gray-800 dark:text-gray-200">Günlük yağış</h3>
+      <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
+        {weather
+          ? `Son 30 günde ${number(weather.rain30, 1)} mm yağdı, ${number(weather.evaporation30, 1)} mm buharlaşma potansiyeli oluştu.`
+          : loading ? 'Yükleniyor' : 'Hava servisine şu an ulaşılamıyor.'}
+      </p>
+      {weather && (
+        <>
+          <ResponsiveContainer width="100%" height={280}>
+            <BarChart data={weather.days} margin={{ left: -12, right: 4 }}>
+              <XAxis dataKey="label" tick={{ fill: text, fontSize: 12 }} interval={6} tickLine={false} />
+              <YAxis tick={{ fill: text, fontSize: 12 }} unit=" mm" width={64} tickLine={false} axisLine={false} />
+              <Tooltip formatter={(value, _name, item) => [`${number(value, 1)} mm`, item.payload.forecast ? 'Tahmin' : 'Yağış']} />
+              <Bar dataKey="rain" radius={[3, 3, 0, 0]}>
+                {weather.days.map((day) => <Cell key={day.date} fill={day.forecast ? '#93c5fd' : '#2563eb'} />)}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="flex gap-4 text-xs text-gray-600 dark:text-gray-400">
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-blue-600" />Gerçekleşen</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-blue-300" />7 günlük tahmin</span>
+            </span>
+            <SourceNote source="Open-Meteo, Denizli merkez" live />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function LossComparison() {
+  const rows = [
+    { name: 'Denizli', value: USAGE.leakageRate, color: 'bg-blue-600' },
+    { name: 'Türkiye ortalaması', value: USAGE.leakageTurkey, color: 'bg-slate-400' },
+    { name: '2028 yasal hedefi', value: USAGE.leakageTarget, color: 'bg-emerald-500' },
+  ];
+
+  return (
+    <div className={CARD}>
+      <h3 className="text-lg font-bold text-gray-800 dark:text-gray-200">Şebekede kaybolan su</h3>
+      <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
+        DESKİ 2024'te {number(USAGE.preventedLoss / 1e6, 1)} milyon m³ kaybı önlediğini açıkladı.
+      </p>
+      <ul className="space-y-4">
+        {rows.map((row) => (
+          <li key={row.name}>
+            <div className="mb-1 flex justify-between text-sm">
+              <span className="text-gray-700 dark:text-gray-300">{row.name}</span>
+              <span className="font-bold tabular-nums text-gray-900 dark:text-gray-100">{percent(row.value)}</span>
+            </div>
+            <div className="h-2.5 rounded-full bg-gray-200 dark:bg-gray-700">
+              <div className={`h-full rounded-full ${row.color}`} style={{ width: `${(row.value / 40) * 100}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <SourceNote className="mt-4" source="DESKİ Stratejik Planı, Tarım ve Orman Bakanlığı 2024" />
+    </div>
+  );
+}
+
+function SourceList() {
+  return (
+    <div className={CARD}>
+      <h3 className="mb-4 text-lg font-bold text-gray-800 dark:text-gray-200">Veriler nereden geliyor?</h3>
+      <ul className="space-y-2.5">
+        {SOURCES.map((source) => (
+          <li key={source.name} className="text-sm">
+            <a
+              href={source.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline dark:text-blue-400"
+            >
+              {source.name}
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+            <span className="block text-gray-600 dark:text-gray-400">{source.what}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

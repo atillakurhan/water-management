@@ -111,7 +111,7 @@ function Footer() {
             <p className="text-center md:text-left">
               © {currentYear} <a href="https://atillakurhan.com" className="font-semibold hover:underline">Atilla Kurhan</a>
             </p>
-            <p>Örnek verilerle çalışan bir proje çalışmasıdır, DESKİ'nin resmî uygulaması değildir.</p>
+            <p>Açık verilerle çalışan bir projedir, DESKİ'nin resmî uygulaması değildir.</p>
           </div>
         </div>
       </div>

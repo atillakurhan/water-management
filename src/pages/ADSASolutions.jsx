@@ -18,7 +18,7 @@ function ADSASolutions() {
       phase: 'Faz 1',
       icon: <Brain />,
       title: 'AI Kaçak Tespit',
-      problem: '%32 su kaybı, manuel tespit',
+      problem: '%25 su kaybı, manuel tespit',
       action: 'ML ile anormal akış tespiti ve otomatik alarm',
       impact: '%18-25 tasarruf, 48 saat içinde müdahale',
       time: '2-4 ay',
@@ -139,7 +139,7 @@ function ADSASolutions() {
       </div>
 
       <div className="mt-8">
-        <h3 className="text-2xl font-bold text-blue-900 dark:text-blue-100 mb-4">AI Destekli Öneriler</h3>
+        <h3 className="text-2xl font-bold text-blue-900 dark:text-blue-100 mb-4">Diğer öneriler</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {recommendations.map((rec, idx) => (
             <div key={idx} className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-xl p-4 shadow-lg">

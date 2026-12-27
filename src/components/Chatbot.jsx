@@ -1,5 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { DAMS, DataService, USAGE } from '../services/dataService';
+import { averageLevel } from '../services/simulation';
+import useRealTimeData from '../hooks/useRealTimeData';
+import { formatDate } from './SourceNote';
 import { MessageCircle, Send, X, Bot, User, Lightbulb, RotateCcw } from 'lucide-react';
+
+const tr = (value) => `%${value.toLocaleString('tr-TR')}`;
 
 // Hazır yanıtlar: soru, anahtar kelimelere göre en yakın başlıkla eşleştirilir
 const knowledgeBase = {
@@ -16,53 +22,53 @@ const knowledgeBase = {
   // Kaçak ve Altyapı
   kaçak: {
     keywords: ['kaçak', 'kayıp', 'sızıntı', 'şebeke', 'altyapı', 'boru', 'su kaybı', 'kaçak su'],
-    response: 'Kaçak su kayıpları hakkında:\n\n📊 Türkiye ortalaması: %33.5\n🎯 Denizli hedefi: %25 (2028)\n📈 Örnek veride: %33.5\n\nADSA 2.0 çözümleri:\n• 500+ IoT sensör ile anlık tespit\n• AI destekli kaçak tespit sistemi\n• 48 saat içinde müdahale\n• Akıllı şebeke yönetimi\n\nBu sistemlerle %18-25 kaçak azaltma hedefleniyor.'
+    response: `Şebekede kaybolan su:\n\n• Denizli: ${tr(USAGE.leakageRate)} (DESKİ Stratejik Planı)\n• Türkiye ortalaması: ${tr(USAGE.leakageTurkey)} (2024)\n• 2028 yasal hedefi: ${tr(USAGE.leakageTarget)}\n\nDESKİ 2024'te 11,5 milyon m³ kaybı önlediğini açıkladı.\n\nADSA 2.0 önerisi: sensörlerle erken tespit ve 48 saat içinde müdahale.`
   },
   şebeke: {
     keywords: ['şebeke', 'boru', 'hat', 'sistem', 'ağ', 'infrastructure'],
-    response: 'Şebeke altyapısı:\n\n• Denizli şebeke uzunluğu: 3.200 km\n• Kaçak oranı: %33.5 (hedef: %25)\n• Akıllı sensör sayısı: 487\n• Tespit süresi: 48 saat (önceden haftalar)\n\nYatırımlar:\n• Sensör ağı kurulumu\n• Otomatik kaçak tespit\n• Hızlı müdahale ekipleri\n• Veri analitik platformu'
+    response: `Denizli şebekesi:\n\n• 616 bin su abonesi (DESKİ, Kasım 2026)\n• Su kaybı: ${tr(USAGE.leakageRate)}\n• Akbaş suyunu arıtan tesisin kapasitesi: günde 100 bin m³\n\nBaşkarcı'daki 7.200 m³'lük yeni depo Aralık 2026'da tamamlandı.`
   },
 
   // Baraj ve Su Kaynakları
   baraj: {
     keywords: ['baraj', 'göl', 'rezervuar', 'su kaynağı', 'doluluk', 'seviye', 'kapasite'],
-    response: 'Baraj durumu (örnek veri):\n\n📉 Kapasiteye göre ortalama doluluk: %31\n🏔️ Baraj sayısı: 6\n💧 Toplam kapasite: 394 milyon m³\n\nKritik barajlar:\n• Kemer Barajı: %18\n• Cindere Barajı: %22\n• Akbaş Barajı: %34\n• Adıgüzel Barajı: %38\n\n⚠️ Uyarı: Yeraltı suyu kullanımı %80\'e ulaştı.'
+    response: (dams) => `Baraj ve göl dolulukları:\n\n${dams.map((d) => `• ${d.name}: ${tr(d.currentLevel)} (${d.dateLabel || formatDate(d.measuredAt)})`).join('\n')}\n\nKapasiteye göre ortalama ${tr(Math.round(averageLevel(dams)))}. Kaynaklar panelde yazıyor.`
   },
   yeraltı: {
     keywords: ['yeraltı', 'kuyu', 'yeraltı suyu', 'groundwater', 'akifer'],
-    response: 'Yeraltı suyu kullanımı:\n\n📊 Denizli\'de içme suyunun %80\'i yeraltı kuyularından\n⚠️ Sürdürülebilir seviye: %50-60\n🌍 Türkiye ortalaması: %65\n\nSorunlar:\n• Aşırı çekim\n• Seviye düşüşü\n• Toprak çökmesi riski\n\nÇözümler:\n• Yüzey suyu kullanımını artırma\n• Yağmur suyu hasadı\n• Gri su geri dönüşümü\n• Verimli sulama sistemleri'
+    response: 'Yeraltı suyu, barajların azaldığı yıllarda şehri ayakta tutan yedek kaynaktır. Beslenmesinden hızlı çekildiğinde seviye düşer, kuyular derinleşir ve arazi çökebilir.\n\nÇözümler:\n• Yüzey suyunun payını artırmak\n• Yağmur suyu hasadı\n• Gri suyu yeniden kullanmak\n• Verimli sulama\n\nDenizli kuyuları için açık veri olmadığından portalda seviye gösterilmiyor.'
   },
 
   // Gri Su ve Geri Dönüşüm
   'gri su': {
     keywords: ['gri su', 'gri su geri dönüşüm', 'atık su', 'geri dönüşüm', 'arıtma', 'recycling'],
-    response: 'Gri su geri dönüşümü:\n\n💧 Gri su: Evsel atık sular (banyo, mutfak, çamaşır)\n♻️ Geri dönüşüm potansiyeli: %30-40\n💰 Tasarruf: Aylık 10-15 m³/hane\n\nKullanım alanları:\n• Bahçe sulama\n• Tuvalet rezervuarları\n• Temizlik\n• Araba yıkama\n\nSistem maliyeti: 5,000-15,000 TL\nGeri dönüş süresi: 2-3 yıl\n\nADSA 2.0 ile şehir genelinde %8 gri su geri dönüşümü hedefleniyor.'
+    response: 'Gri su; banyo, lavabo ve çamaşırdan çıkan, tuvalet suyu içermeyen atık sudur.\n\nArıtılıp şuralarda kullanılabilir:\n• Tuvalet rezervuarı\n• Bahçe sulama\n• Temizlik\n\nTasarruf sayfasındaki hesap, konut suyunun %8\'inin bu yolla kazanıldığını varsayar.'
   },
 
   // Akıllı Sulama
   'akıllı sulama': {
     keywords: ['akıllı sulama', 'damla sulama', 'sulama', 'tarım', 'tarla', 'bahçe', 'bitki'],
-    response: 'Akıllı sulama sistemleri:\n\n🌱 Teknolojiler:\n• Toprak nem sensörleri\n• Hava durumu entegrasyonu\n• Otomatik sulama kontrolü\n• Mobil uygulama yönetimi\n\n💧 Tasarruf potansiyeli:\n• Damla sulama: %40-60\n• Gece sulaması: %20-30\n• Sensörlü sistem: %50-70\n\n💰 Yatırım: 2,000-8,000 TL/dönüm\n📈 Geri dönüş: 1-2 yıl\n\nADSA 2.0 ile tarım sektöründe %15 su tasarrufu hedefleniyor.'
+    response: 'Akıllı sulama, toprağın nemine ve hava tahminine bakarak yalnızca gerektiği kadar su verir.\n\n• Toprak nem sensörü\n• Hava durumu bağlantısı\n• Damla sulama\n• Gece sulaması\n\nDSİ verisine göre Denizli\'de sulama suyu 2025\'te 260, 2026\'da 351 milyon m³ oldu. En büyük tasarruf alanı burası.'
   },
 
   // Kuraklık ve İklim
   kuraklık: {
     keywords: ['kuraklık', 'kurak', 'yağış', 'yağmur', 'iklim', 'kuraklık riski', 'susuzluk'],
-    response: 'Kuraklık durumu ve önlemler:\n\n🌡️ İklim değişikliği etkileri:\n• Son 6 yılda yağış %31 azaldı\n• Sıcaklık artışı: +2°C\n• Buharlaşma artışı: %10-15\n\n⚠️ Risk seviyesi: Yüksek\n\n🛡️ ADSA 2.0 önlemleri:\n• Erken uyarı sistemi (72 saat önceden)\n• Talep tahmin modelleri\n• Acil müdahale planları\n• Vatandaş bilgilendirme\n• Kısıtlama protokolleri'
+    response: `Denizli'de yağış:\n\n• 2010-2019 ortalaması 471 mm\n• 2020-2025 ortalaması 439 mm\n• 2026 yılı 700 mm'yi geçti, 2010'dan bu yana en yağışlı yıl\n\nYağış yıldan yıla çok değişiyor. 2024'te 365 mm yağmıştı. Yıllık grafik Kriz sayfasında (Open-Meteo, ERA5).`
   },
   iklim: {
     keywords: ['iklim değişikliği', 'iklim', 'sıcaklık', 'hava', 'meteoroloji'],
-    response: 'İklim değişikliği ve su yönetimi:\n\n📊 Denizli verileri:\n• Yağış trendi: Azalıyor (-%31)\n• Sıcaklık: Artıyor (+2°C)\n• Buharlaşma: Artıyor (+%10-15)\n• Kuraklık sıklığı: Artıyor\n\n🌍 Küresel etkiler:\n• Yağış rejimleri değişiyor\n• Ani seller ve uzun kuraklıklar\n• Su kalitesi riski\n• Ekosistem baskısı\n\n💡 Adaptasyon:\n• Verimli su kullanımı\n• Su geri dönüşümü\n• Erken uyarı sistemleri\n• Sürdürülebilir yönetim'
+    response: `Denizli'de iklim:\n\n• En sıcak yıl 2024: ortalama 19,2°C\n• En kurak yıl 2020: 344 mm yağış\n• En yağışlı yıl 2026: 700 mm'nin üzerinde\n\nKaynak: Open-Meteo, ERA5 (2010-2026).`
   },
 
   // Fiyatlandırma ve Ekonomi
   fiyat: {
     keywords: ['fiyat', 'ücret', 'maliyet', 'fatura', 'tarife', 'para', 'tutar'],
-    response: 'Su fiyatlandırması:\n\n💰 Kademeli tarife sistemi:\n• İlk 10 m³: Düşük fiyat (temel ihtiyaç)\n• 10-20 m³: Orta fiyat\n• 20+ m³: Yüksek fiyat (aşırı tüketim)\n\n📊 Ortalama fatura:\n• Konut: 150-300 TL/ay\n• Endüstri: Değişken\n\n💡 Tasarruf etkisi:\n• %20 tasarruf → ~50-60 TL/ay kazanç\n• Yıllık: 600-720 TL\n\n🎯 ADSA 2.0 ile dinamik fiyatlandırma planlanıyor.'
+    response: 'Denizli\'de su kademeli tarifeyle ücretlendirilir: tüketim arttıkça birim fiyat yükselir. DESKİ\'ye göre 616 bin abonenin %80\'i ilk kademede.\n\nGüncel tarife için deski.gov.tr adresine bakabilirsin.'
   },
   maliyet: {
     keywords: ['maliyet', 'ekonomi', 'yatırım', 'mali', 'finansal'],
-    response: 'Su yönetimi maliyetleri:\n\n💵 ADSA 2.0 yatırımı:\n• Faz 1 (0-6 ay): 15-20 milyon TL\n• Faz 2 (6-12 ay): 10-15 milyon TL\n• Faz 3 (12-24 ay): 20-25 milyon TL\n• Toplam: 45-60 milyon TL\n\n💰 Beklenen tasarruf:\n• Yıllık: 8-12 milyon TL\n• Geri dönüş: 4-6 yıl\n• 10 yıllık net kazanç: 40-60 milyon TL\n\n📈 Ekonomik faydalar:\n• Kaçak azaltma\n• Enerji tasarrufu\n• Altyapı ömrü uzaması\n• Çevresel faydalar'
+    response: 'ADSA 2.0 bir öneri olduğu için kesin bir yatırım bütçesi yok. Tasarruf sayfasında tüketim ve kayıp oranını değiştirerek önlemlerin kaç m³ kazandırdığını görebilirsin.'
   },
 
   // Teknoloji ve Çözümler
@@ -84,13 +90,13 @@ const knowledgeBase = {
   // Tarım
   tarım: {
     keywords: ['tarım', 'çiftçi', 'tarla', 'ekim', 'hasat', 'gıda', 'besin'],
-    response: 'Tarım ve su kullanımı:\n\n🌾 Küresel durum:\n• Dünya suyunun %70\'i tarımda\n• Yoksul ülkelerde %90\'a çıkıyor\n• Et üretimi çok su yoğun\n\n💧 Denizli tarım:\n• Tarımsal tüketim: %25\n• Sulama verimliliği: ortalama %48 (hedef: %60+)\n• Yeraltı suyu bağımlılığı: Yüksek\n\n🎯 ADSA 2.0 hedefleri:\n• Akıllı sulama: %15 tasarruf\n• Damla sulama yaygınlaştırma\n• Toprak nem sensörleri\n• Gece sulaması teşviki\n\n💰 Çiftçi faydası: %20-30 su tasarrufu = maliyet düşüşü'
+    response: 'Tarım, dünyada çekilen tatlı suyun yaklaşık %70\'ini kullanıyor.\n\nDenizli\'de:\n• Tarım alanlarının %44\'ü sulanıyor\n• Sulama suyu 2025\'te 260, 2026\'da 351 milyon m³ (DSİ)\n\nDamla sulama, toprak nem sensörü ve gece sulaması en hızlı sonuç veren adımlar.'
   },
 
   // Sanayi
   sanayi: {
     keywords: ['sanayi', 'endüstri', 'fabrika', 'üretim', 'osb', 'organize'],
-    response: 'Sanayi ve su kullanımı:\n\n🏭 Küresel durum:\n• Dünya suyunun %20\'si sanayide\n• Zengin ülkelerde %50\'ye çıkıyor\n• Enerji üretimi su yoğun\n\n💧 Denizli sanayi:\n• Sanayi tüketimi: %28\n• Geri dönüşüm oranı: %4.1 (hedef: %60)\n• Su verimliliği: Artıyor\n\n🎯 ADSA 2.0 çözümleri:\n• Kapalı devre soğutma\n• Atık su geri dönüşümü\n• Verimlilik optimizasyonu\n• Benchmarking sistemi\n\n💰 Endüstri faydası: %15-25 su tasarrufu = rekabet avantajı'
+    response: 'Sanayi, dünyada çekilen tatlı suyun yaklaşık %20\'sini kullanıyor. Denizli\'de en çok su isteyen işler tekstil boyama ve terbiye.\n\nÖneriler:\n• Kapalı devre soğutma\n• Atık suyun geri kazanımı\n• Proses bazında ölçüm\n\nTesis bazında açık veri olmadığı için Endüstri ekranındaki rakamlar örnektir.'
   },
 
   // Genel Bilgiler
@@ -104,7 +110,7 @@ const knowledgeBase = {
   },
   veri: {
     keywords: ['veri', 'istatistik', 'sayı', 'rakam', 'data', 'statistics'],
-    response: '📊 Portaldaki örnek veriler:\n\n💧 Tüketim:\n• Günlük: 185.000 m³\n• Kişi başı: 174 L/gün\n• Kaçak oranı: %33.5\n\n🏔️ Barajlar:\n• Ortalama doluluk: %31\n• Baraj sayısı: 6\n• Toplam kapasite: 394M m³\n\n🏭 Dağılım:\n• Konut: %42\n• Sanayi: %28\n• Tarım: %25\n• Belediye: %5\n\n📈 Hedefler (2028):\n• Kaçak: %25\n• Verimlilik: +%15\n• Tasarruf: %30\n\nDaha detaylı bilgi için spesifik sorular sorabilirsiniz!'
+    response: (dams) => `Portaldaki veriler:\n\n• Akbaş Barajı: ${tr(dams[0].currentLevel)} (${formatDate(dams[0].measuredAt)}, DESKİ)\n• Şebeke kaybı: ${tr(USAGE.leakageRate)}\n• İl nüfusu: ${USAGE.population.toLocaleString('tr-TR')}\n• Kişi başı çekilen su: 255 L/gün (Türkiye, TÜİK 2024)\n• Sulama suyu: 351 milyon m³ (2026, DSİ)\n\nYağış ve nehir akışı canlı gelir. Kaynakların tamamı panelin altında.`
   },
   adsa: {
     keywords: ['adsa', 'adsa 2.0', 'proje', 'sistem', 'platform'],
@@ -122,6 +128,7 @@ const quickActions = [
 
 function Chatbot() {
   const [isOpen, setIsOpen] = useState(false);
+  const { data: dams } = useRealTimeData(DataService.fetchDams);
   const initialMessage = {
     role: 'bot',
     text: 'Merhaba! 👋 Su yönetimi hakkında sorularınızı yanıtlamaya hazırım. Aşağıdaki hızlı butonlardan birini seçebilir veya sorunuzu yazabilirsiniz!'
@@ -178,7 +185,8 @@ function Chatbot() {
 
     // Eşik değeri (minimum 3 karakter eşleşme)
     if (maxScore >= 3 && bestMatch) {
-      return bestMatch.response;
+      const { response } = bestMatch;
+      return typeof response === 'function' ? response(dams || DAMS) : response;
     }
 
     // Genel öneriler

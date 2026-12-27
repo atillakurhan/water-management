@@ -1,38 +1,38 @@
 import React, { useMemo, useState } from 'react';
 import { Activity, TrendingDown, TrendingUp, Target, Cloud, AlertTriangle, Droplets } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, AreaChart, Area } from 'recharts';
-import { DataService } from '../services/dataService';
-import { averageLevel, predictDamLevel, simulateDrought } from '../services/simulation';
+import { DataService, USAGE } from '../services/dataService';
+import { daysUntilEmpty, predictDamLevel, simulateDrought } from '../services/simulation';
 import useRealTimeData from '../hooks/useRealTimeData';
 import PDFExport from '../components/PDFExport';
 
 function SimulationTool() {
   const [scenario, setScenario] = useState('current');
-  const { data: climate } = useRealTimeData(DataService.fetchClimateData);
-  const { data: damData } = useRealTimeData(DataService.fetchDamLevels);
+  const { data: climate } = useRealTimeData(DataService.fetchClimate);
+  const { data: dams } = useRealTimeData(DataService.fetchDams);
 
   const scenarios = {
     current: {
       name: 'Mevcut Durum',
-      leakage: 33.5,
+      leakage: USAGE.leakageRate,
       efficiency: 48,
-      consumption: 185000,
+      consumption: USAGE.dailyConsumption,
       greywater: 0,
       smartIrrigation: 0
     },
     phase1: {
       name: 'Faz 1 Sonrası (6 ay)',
-      leakage: 24,
+      leakage: 21,
       efficiency: 52,
-      consumption: 175000,
+      consumption: Math.round(USAGE.dailyConsumption * 0.95),
       greywater: 0,
       smartIrrigation: 0
     },
     phase2: {
       name: 'Faz 2 Sonrası (12 ay)',
-      leakage: 18,
+      leakage: 17,
       efficiency: 58,
-      consumption: 165000,
+      consumption: Math.round(USAGE.dailyConsumption * 0.89),
       greywater: 5,
       smartIrrigation: 8
     },
@@ -40,7 +40,7 @@ function SimulationTool() {
       name: 'Faz 3 Sonrası (24 ay)',
       leakage: 12,
       efficiency: 65,
-      consumption: 155000,
+      consumption: Math.round(USAGE.dailyConsumption * 0.84),
       greywater: 8,
       smartIrrigation: 15
     }
@@ -49,17 +49,20 @@ function SimulationTool() {
   const current = scenarios[scenario];
   const baseline = scenarios.current;
 
-  const rainfall = climate?.rainfallTrend.at(-1).rainfall;
+  // Tek bir yıl yanıltmasın diye son on yılın ortalaması kullanılır.
+  const rainfall = useMemo(() => {
+    if (!climate) return null;
+    const years = climate.slice(-10);
+    return years.reduce((sum, y) => sum + y.rainfall, 0) / years.length;
+  }, [climate]);
+  const akbas = dams?.find((d) => d.id === 'akbas');
   const droughtSimulation = useMemo(() => (rainfall ? simulateDrought(rainfall, 0.05, 10) : null), [rainfall]);
   const damPrediction = useMemo(() => {
-    if (!rainfall || !damData) return null;
-    return predictDamLevel({
-      level: averageLevel(damData.data),
-      capacity: damData.data.reduce((sum, d) => sum + d.capacity, 0),
-      dailyConsumption: current.consumption,
-      annualRainfall: rainfall,
-    });
-  }, [rainfall, damData, current.consumption]);
+    if (!akbas) return null;
+    const dailyConsumption = USAGE.treatmentCapacity * (current.consumption / baseline.consumption);
+    const water = { level: akbas.currentLevel, capacity: akbas.capacity, dailyConsumption };
+    return { days: Math.round(daysUntilEmpty(water)), series: predictDamLevel({ ...water, annualRainfall: 0, days: 240 }) };
+  }, [akbas, current.consumption, baseline.consumption]);
 
   const projectionData = Object.entries(scenarios).map(([key, value]) => ({
     name: value.name,
@@ -86,7 +89,8 @@ function SimulationTool() {
       </div>
 
       <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl p-6">
-        <h3 className="text-xl font-bold mb-4 text-gray-800 dark:text-gray-200">Senaryo Seçin</h3>
+        <h3 className="text-xl font-bold text-gray-800 dark:text-gray-200">Senaryo Seçin</h3>
+        <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">Mevcut durum gerçek veriden gelir, faz değerleri ADSA 2.0 önerisinin hedefleridir.</p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {Object.entries(scenarios).map(([key, value]) => (
             <button
@@ -110,7 +114,7 @@ function SimulationTool() {
             <TrendingDown className="w-5 h-5 text-red-600" />
             Kaçak Oranı
           </h3>
-          <div className="text-4xl font-bold text-red-600 mb-2">%{current.leakage}</div>
+          <div className="text-4xl font-bold text-red-600 mb-2">%{String(current.leakage).replace('.', ',')}</div>
           <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-4">
             <div
               className="bg-red-600 h-4 rounded-full transition-all duration-500"
@@ -119,7 +123,7 @@ function SimulationTool() {
           </div>
           <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
             {current.leakage < baseline.leakage ? (
-              <span className="text-green-600">↓ {baseline.leakage - current.leakage} puan azalma</span>
+              <span className="text-green-600">↓ {(baseline.leakage - current.leakage).toFixed(1).replace('.', ',')} puan azalma</span>
             ) : 'Değişiklik yok'}
           </p>
         </div>
@@ -148,11 +152,11 @@ function SimulationTool() {
             <Activity className="w-5 h-5 text-blue-600 dark:text-blue-400" />
             Günlük Tüketim
           </h3>
-          <div className="text-4xl font-bold text-blue-600 dark:text-blue-400 mb-2">{(current.consumption / 1000).toFixed(0)}K</div>
+          <div className="text-4xl font-bold text-blue-600 dark:text-blue-400 mb-2">{(current.consumption / 1000).toFixed(0)} bin</div>
           <p className="text-gray-600 dark:text-gray-400">m³/gün</p>
           <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
             {current.consumption < baseline.consumption ? (
-              <span className="text-green-600">↓ {savings.daily.toFixed(0)}K m³/gün azalma</span>
+              <span className="text-green-600">↓ {savings.daily.toFixed(0)} bin m³/gün azalma</span>
             ) : 'Değişiklik yok'}
           </p>
         </div>
@@ -166,10 +170,10 @@ function SimulationTool() {
             <XAxis dataKey="name" />
             <YAxis
               label={{ value: 'm³ (bin)', angle: -90, position: 'insideLeft' }}
-              tickFormatter={(value) => `${value}K`}
+              
             />
             <Tooltip
-              formatter={(value) => [`${value}K m³`, '']}
+              formatter={(value) => [`${Math.round(value)} bin m³`, '']}
               labelFormatter={(label) => label}
             />
             <Legend />
@@ -184,7 +188,7 @@ function SimulationTool() {
         <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl p-6">
           <h3 className="text-xl font-bold mb-4 text-gray-800 dark:text-gray-200 flex items-center gap-2">
             <Cloud className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-            Kuraklık Simülasyonu (10 Yıl)
+            Yağış her yıl %5 azalırsa
           </h3>
           <ResponsiveContainer width="100%" height={300}>
             <AreaChart data={droughtSimulation}>
@@ -209,7 +213,7 @@ function SimulationTool() {
           </ResponsiveContainer>
           <div className="mt-4 grid grid-cols-3 gap-4 text-sm">
             <div className="text-center">
-              <p className="text-gray-600 dark:text-gray-400">Mevcut</p>
+              <p className="text-gray-600 dark:text-gray-400">Son 10 yıl ortalaması</p>
               <p className="font-bold text-blue-600 dark:text-blue-400">{droughtSimulation[0]?.rainfall.toFixed(0)} mm</p>
             </div>
             <div className="text-center">
@@ -228,15 +232,15 @@ function SimulationTool() {
         <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl p-6">
           <h3 className="text-xl font-bold mb-4 text-gray-800 dark:text-gray-200 flex items-center gap-2">
             <Droplets className="w-6 h-6 text-blue-600" />
-            Baraj Seviyesi Tahmini (90 Gün)
+            Akbaş Barajı'na hiç su girmezse
           </h3>
           <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={damPrediction}>
+            <LineChart data={damPrediction.series}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis
                 dataKey="day"
                 label={{ value: 'Gün', position: 'insideBottom', offset: -5 }}
-                ticks={[0, 10, 20, 30, 40, 50, 60, 70, 80, 90]}
+                ticks={[0, 30, 60, 90, 120, 150, 180, 210, 240]}
               />
               <YAxis
                 domain={[0, 100]}
@@ -260,10 +264,8 @@ function SimulationTool() {
           <div className="mt-4 flex items-center gap-2 text-sm">
             <AlertTriangle className="w-4 h-4 text-orange-500" />
             <span className="text-gray-600 dark:text-gray-400">
-              {damPrediction.at(-1).level < damPrediction[0].level
-                ? `90 günde ${(damPrediction[0].level - damPrediction.at(-1).level).toFixed(1)} puan düşüş. `
-                : 'Seviye korunuyor. '}
-              Varsayım: 1000 km² havza, yağışın %12'si baraja ulaşıyor.
+              Bugünkü %{akbas.currentLevel} doluluk yaklaşık {damPrediction.days} gün yeter. Varsayım: arıtma tesisi
+              günlük {(USAGE.treatmentCapacity / 1000).toFixed(0)} bin m³ kapasiteyle çalışıyor, seçilen senaryo bu miktarı azaltıyor.
             </span>
           </div>
         </div>
@@ -280,15 +282,15 @@ function SimulationTool() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div>
             <p className="text-sm opacity-90 mb-1">Günlük Tasarruf</p>
-            <p className="text-4xl font-bold">{savings.daily.toFixed(0)}K m³</p>
+            <p className="text-4xl font-bold">{savings.daily.toFixed(0)} bin m³</p>
           </div>
           <div>
             <p className="text-sm opacity-90 mb-1">Yıllık Tasarruf</p>
-            <p className="text-4xl font-bold">{savings.annual}M m³</p>
+            <p className="text-4xl font-bold">{savings.annual.replace('.', ',')} milyon m³</p>
           </div>
           <div>
             <p className="text-sm opacity-90 mb-1">Tasarruf Oranı</p>
-            <p className="text-4xl font-bold">%{savings.percentage}</p>
+            <p className="text-4xl font-bold">%{savings.percentage.replace('.', ',')}</p>
           </div>
         </div>
         {(current.greywater > 0 || current.smartIrrigation > 0) && (

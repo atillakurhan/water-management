@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMap, LayersControl } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap, LayersControl, ZoomControl } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Filter, Layers } from 'lucide-react';
+import SourceNote, { formatDate } from './SourceNote';
 
 // Leaflet icon fix
 delete L.Icon.Default.prototype._getIconUrl;
@@ -21,9 +22,7 @@ const createCustomIcon = (type, status) => {
 
   const icons = {
     dam: '💧',
-    well: '⚡',
-    irrigation: '🌱',
-    industrial: '🏭'
+    river: '🌊'
   };
 
   return L.divIcon({
@@ -59,14 +58,15 @@ function MapCenter({ center, zoom }) {
   return null;
 }
 
+// Her çizimde yeni dizi üretilirse harita kullanıcının kaydırmasını geri alır.
+const CENTER = [37.99, 29.35];
+
 function AdvancedMap({ sources }) {
-  const center = [37.7763, 29.0864];
-  const zoom = 11;
+  const center = CENTER;
+  const zoom = 9;
   const [layerVisibility, setLayerVisibility] = useState({
     dam: true,
-    well: true,
-    irrigation: true,
-    industrial: true
+    river: true
   });
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -87,7 +87,7 @@ function AdvancedMap({ sources }) {
   return (
     <div className="relative h-96 rounded-xl overflow-hidden border-2 border-blue-200 shadow-lg">
       {/* Layer Control */}
-      <div className="absolute top-4 right-4 bg-white/95 dark:bg-gray-800/95 rounded-lg p-3 shadow-lg z-[1000] max-w-xs">
+      <div className="absolute top-2 right-2 sm:top-4 sm:right-4 bg-white/95 dark:bg-gray-800/95 rounded-lg p-3 shadow-lg z-[1000] max-w-xs">
         <div className="flex items-center gap-2 mb-3">
           <Layers className="w-4 h-4 text-blue-600" />
           <h4 className="font-semibold text-sm text-gray-800 dark:text-gray-200">Katmanlar</h4>
@@ -102,7 +102,7 @@ function AdvancedMap({ sources }) {
                 className="rounded"
               />
               <span className="text-gray-700 dark:text-gray-300 capitalize">
-                {type === 'dam' ? 'Barajlar' : type === 'well' ? 'Kuyular' : type === 'irrigation' ? 'Sulama' : 'Sanayi'}
+                {type === 'dam' ? 'Barajlar' : 'Nehir'}
               </span>
             </label>
           ))}
@@ -118,9 +118,9 @@ function AdvancedMap({ sources }) {
             className="w-full text-xs p-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200"
           >
             <option value="all">Tümü</option>
-            <option value="safe">Güvenli</option>
-            <option value="risky">Riskli</option>
-            <option value="critical">Kritik</option>
+            <option value="safe">İyi</option>
+            <option value="risky">Orta</option>
+            <option value="critical">Düşük</option>
           </select>
         </div>
       </div>
@@ -129,16 +129,18 @@ function AdvancedMap({ sources }) {
         center={center}
         zoom={zoom}
         style={{ height: '100%', width: '100%', zIndex: 1 }}
-        scrollWheelZoom={true}
+        scrollWheelZoom={false}
+        zoomControl={false}
       >
-        <LayersControl position="topright">
+        <ZoomControl position="bottomleft" zoomInTitle="Yakınlaştır" zoomOutTitle="Uzaklaştır" />
+        <LayersControl position="bottomright">
           <LayersControl.BaseLayer checked name="OpenStreetMap">
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
           </LayersControl.BaseLayer>
-          <LayersControl.BaseLayer name="Satellite">
+          <LayersControl.BaseLayer name="Uydu">
             <TileLayer
               attribution='&copy; <a href="https://www.esri.com/">Esri</a>'
               url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
@@ -147,12 +149,12 @@ function AdvancedMap({ sources }) {
         </LayersControl>
         <MapCenter center={center} zoom={zoom} />
 
-        {filteredSources.map((src, idx) => {
+        {filteredSources.map((src) => {
           if (!src.lat || !src.lng) return null;
 
           return (
             <Marker
-              key={idx}
+              key={src.id}
               position={[src.lat, src.lng]}
               icon={createCustomIcon(src.type || 'dam', src.status || 'safe')}
             >
@@ -160,33 +162,30 @@ function AdvancedMap({ sources }) {
                 <div className="p-2 min-w-[200px]">
                   <h3 className="font-bold text-lg mb-2 text-gray-800">{src.name}</h3>
                   <div className="space-y-1 text-sm">
-                    <p className={`font-semibold ${
+                    {src.type === 'dam' && <p className={`font-semibold ${
                       src.status === 'critical' ? 'text-red-600' :
                       src.status === 'risky' ? 'text-orange-600' :
                       'text-green-600'
                     }`}>
                       Durum: {
-                        src.status === 'critical' ? 'Kritik' :
-                        src.status === 'risky' ? 'Riskli' :
-                        'Güvenli'
+                        src.status === 'critical' ? 'Düşük' :
+                        src.status === 'risky' ? 'Orta' :
+                        'İyi'
                       }
-                    </p>
+                    </p>}
                     <p className="text-gray-700">
-                      Seviye: <strong>%{src.currentLevel?.toFixed(0) || src.extractionRate?.toFixed(0) || src.efficiency?.toFixed(0) || src.recyclingRate?.toFixed(0) || 'N/A'}</strong>
+                      {src.type === 'river'
+                        ? <>Akış: <strong>{src.flow.toLocaleString('tr-TR')} m³/s</strong></>
+                        : <>Doluluk: <strong>%{src.currentLevel.toLocaleString('tr-TR')}</strong></>}
                     </p>
                     {src.capacity && (
                       <p className="text-gray-600">
-                        Kapasite: {(src.capacity / 1000000).toFixed(1)}M m³
+                        Kapasite: {(src.capacity / 1000000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} milyon m³
                       </p>
                     )}
                     <p className="text-xs text-gray-500 mt-2">
-                      📍 {src.lat.toFixed(4)}, {src.lng.toFixed(4)}
+                      <SourceNote source={src.source} date={src.dateLabel || formatDate(src.measuredAt)} live={src.live} />
                     </p>
-                    {src.lastUpdate && (
-                      <p className="text-xs text-gray-400 mt-1">
-                        Son güncelleme: {new Date(src.lastUpdate).toLocaleString('tr-TR')}
-                      </p>
-                    )}
                   </div>
                 </div>
               </Popup>
@@ -195,10 +194,10 @@ function AdvancedMap({ sources }) {
         })}
       </MapContainer>
 
-      <div className="absolute top-4 left-4 bg-white/95 dark:bg-gray-800/95 rounded-lg px-4 py-2 shadow-lg z-[1000]">
+      <div className="absolute top-4 left-4 hidden sm:block bg-white/95 dark:bg-gray-800/95 rounded-lg px-4 py-2 shadow-lg z-[1000]">
         <p className="text-sm font-bold text-gray-800 dark:text-gray-200">📍 Denizli, Türkiye</p>
         <p className="text-xs text-gray-600 dark:text-gray-400">
-          {filteredSources.length} / {sources.length} Kaynak
+          {filteredSources.length} / {sources.length} nokta
         </p>
       </div>
     </div>

@@ -1,22 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { User, Award, TrendingUp, Droplets, Trophy, Star, Target, Zap, Bell } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
-import { DataService } from '../services/dataService';
-import useRealTimeData from '../hooks/useRealTimeData';
-import LoadingState from '../components/LoadingState';
 import PDFExport from '../components/PDFExport';
+import SampleBadge from '../components/SampleBadge';
 
 function CitizenPanel() {
-  const { data: usageData, loading } = useRealTimeData(DataService.fetchWaterUsage);
-  const [userStats, setUserStats] = useState({
+  const userStats = {
     points: 1250,
     level: 3,
     savings: 45, // m³/month
     streak: 12, // days
     achievements: ['İlk Adım', 'Tasarruf Ustası', 'Haftalık Şampiyon']
-  });
+  };
 
-  const [dailyUsage, setDailyUsage] = useState([
+  const dailyUsage = [
     { day: 'Pzt', usage: 120, target: 100 },
     { day: 'Sal', usage: 95, target: 100 },
     { day: 'Çar', usage: 88, target: 100 },
@@ -24,7 +21,7 @@ function CitizenPanel() {
     { day: 'Cum', usage: 78, target: 100 },
     { day: 'Cmt', usage: 85, target: 100 },
     { day: 'Paz', usage: 92, target: 100 }
-  ]);
+  ];
 
   const recommendations = [
     { icon: <Droplets />, title: 'Duş süresini 2 dk azalt', savings: '8 m³/ay', points: 50 },
@@ -40,8 +37,6 @@ function CitizenPanel() {
     { rank: 5, name: 'Fatma S.', points: 1100, savings: 58 }
   ];
 
-  if (loading) return <LoadingState />;
-
   return (
     <div id="citizen-panel-content" className="container mx-auto px-4 py-6 space-y-6">
       <div className="text-center mb-8">
@@ -51,6 +46,7 @@ function CitizenPanel() {
         <User className="w-16 h-16 mx-auto text-blue-600 dark:text-blue-400 mb-4" />
         <h2 className="text-3xl font-bold text-blue-900 dark:text-blue-100 mb-2">Vatandaş Paneli</h2>
         <p className="text-gray-600 dark:text-gray-400">Kişisel su tasarrufu ve ödüller</p>
+        <SampleBadge>Abonenin göreceği ekranın örneği. Kişiler ve kullanımlar örnektir.</SampleBadge>
       </div>
 
       {/* User Stats Cards */}
@@ -60,7 +56,7 @@ function CitizenPanel() {
             <Trophy className="w-5 h-5 text-yellow-500" />
             <span className="text-sm text-gray-600 dark:text-gray-400">Puan</span>
           </div>
-          <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">{userStats.points.toLocaleString()}</p>
+          <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">{userStats.points.toLocaleString('tr-TR')}</p>
         </div>
         <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl p-4">
           <div className="flex items-center gap-2 mb-2">
@@ -170,7 +166,7 @@ function CitizenPanel() {
                   {user.savings} m³ tasarruf
                 </span>
                 <span className="font-bold text-blue-600 dark:text-blue-400">
-                  {user.points.toLocaleString()} puan
+                  {user.points.toLocaleString('tr-TR')} puan
                 </span>
               </div>
             </div>
