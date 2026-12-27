@@ -26,7 +26,7 @@ export function useAnimatedValue(targetValue, duration = 1000, decimals = 0) {
     if (targetValue === undefined || targetValue === null) return;
 
     const startValue = previousValueRef.current;
-    
+
     // Eğer önceki değer yoksa, direkt yeni değeri göster
     if (startValue === null || startValue === undefined) {
       setDisplayValue(targetValue);
@@ -35,11 +35,11 @@ export function useAnimatedValue(targetValue, duration = 1000, decimals = 0) {
     }
 
     const difference = targetValue - startValue;
-    
+
     // Eğer değişim çok küçükse, animasyon yapma, direkt göster
     const absDifference = Math.abs(difference);
     const changePercentage = Math.abs(difference / (Math.abs(startValue) || 1)) * 100;
-    
+
     // Çok küçük değişimlerde animasyon yapma (0.1'den küçük veya %0.3'ten küçük)
     if (absDifference < 0.1 || changePercentage < 0.3) {
       setDisplayValue(targetValue);
@@ -54,34 +54,34 @@ export function useAnimatedValue(targetValue, duration = 1000, decimals = 0) {
     const animate = () => {
       const elapsed = Date.now() - startTime;
       const progress = Math.min(elapsed / animationDuration, 1);
-      
+
       // Çok yumuşak easing function (ease-out, daha sade)
       const easeOut = 1 - Math.pow(1 - progress, 2);
-      
+
       const currentValue = startValue + difference * easeOut;
-      
+
       setDisplayValue(currentValue);
 
       if (progress < 1) {
-        requestAnimationFrame(animate);
+        frame = requestAnimationFrame(animate);
       } else {
         setDisplayValue(targetValue);
         previousValueRef.current = targetValue;
       }
     };
 
-    requestAnimationFrame(animate);
+    let frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
   }, [targetValue, duration]);
 
   // Eğer displayValue hala null ise, targetValue'yu göster
   if (displayValue === null || displayValue === undefined) {
-    return targetValue !== undefined && targetValue !== null 
+    return targetValue !== undefined && targetValue !== null
       ? (decimals > 0 ? parseFloat(targetValue.toFixed(decimals)) : Math.round(targetValue))
       : 0;
   }
 
-  return decimals > 0 
+  return decimals > 0
     ? parseFloat(displayValue.toFixed(decimals))
     : Math.round(displayValue);
 }
-

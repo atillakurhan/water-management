@@ -1,108 +1,78 @@
-import React, { useState, useEffect } from 'react';
-import { Droplets, Activity, Gauge, AlertCircle, MapPin, Database, Bell, AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
-import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, BarChart, Bar, XAxis, YAxis, Legend } from 'recharts';
+import React, { useMemo, useState } from 'react';
+import { Droplets, Activity, Gauge, AlertCircle, MapPin, AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
+import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
 import { DataService } from '../services/dataService';
-import { AnomalyDetectionService } from '../services/anomalyDetection';
+import { averageLevel } from '../services/simulation';
 import useRealTimeData from '../hooks/useRealTimeData';
-import InteractiveMap from '../components/InteractiveMap';
 import AdvancedMap from '../components/AdvancedMap';
 import StatCard from '../components/StatCard';
 import LoadingState from '../components/LoadingState';
 import PDFExport from '../components/PDFExport';
 import ComparisonChart from '../components/ComparisonChart';
 
+const CRITICAL_LEVEL = 40;
+
+function buildAlerts(dams, usage) {
+  const alerts = dams
+    .filter((dam) => dam.currentLevel < CRITICAL_LEVEL)
+    .map((dam) => ({
+      id: `dam-${dam.id}`,
+      type: 'critical',
+      title: `${dam.name} kritik seviyede`,
+      message: `Doluluk %${dam.currentLevel}${dam.note ? `. ${dam.note}` : ''}`,
+    }));
+
+  if (usage.leakageRate > 25) {
+    alerts.push({
+      id: 'leakage',
+      type: 'warning',
+      title: 'Kaçak oranı hedefin üzerinde',
+      message: `Oran %${usage.leakageRate}, 2028 hedefi %25`,
+    });
+  }
+  if (usage.groundwaterUsage >= 80) {
+    alerts.push({
+      id: 'groundwater',
+      type: 'warning',
+      title: 'Yeraltı suyuna bağımlılık yüksek',
+      message: `İçme suyunun %${usage.groundwaterUsage}'i kuyulardan geliyor`,
+    });
+  }
+  return alerts;
+}
+
 function Dashboard() {
-  const { data: damData, loading: damLoading } = useRealTimeData(DataService.fetchDamLevels, 2000);
-  const { data: usageData, loading: usageLoading } = useRealTimeData(DataService.fetchWaterUsage, 2000);
-  const { data: groundwater, loading: gwLoading } = useRealTimeData(DataService.fetchGroundwaterData, 2000);
-  const { data: irrigation, loading: irrLoading } = useRealTimeData(DataService.fetchIrrigationData, 2000);
-  const { data: industrial, loading: indLoading } = useRealTimeData(DataService.fetchIndustrialData, 2000);
-  const { data: flowRateData, loading: flowRateLoading } = useRealTimeData(
-    DataService.fetchFlowRate,
-    2000 // Her 2 saniyede bir güncelle
-  );
-  const [alerts, setAlerts] = useState([]);
+  const { data: damData, loading: damLoading } = useRealTimeData(DataService.fetchDamLevels);
+  const { data: usageData, loading: usageLoading } = useRealTimeData(DataService.fetchWaterUsage);
+  const { data: groundwater } = useRealTimeData(DataService.fetchGroundwaterData);
+  const { data: irrigation } = useRealTimeData(DataService.fetchIrrigationData);
+  const { data: industrial } = useRealTimeData(DataService.fetchIndustrialData);
+  const { data: flowRateData } = useRealTimeData(DataService.fetchFlowRate, 4000);
   const [alertsExpanded, setAlertsExpanded] = useState(true);
 
-  // liveFlowRate değerini API'den gelen veriden al
-  const liveFlowRate = flowRateData?.flowRate || 1250;
-
-  useEffect(() => {
-    if (damData && usageData) {
-      const newAlerts = [];
-      
-      // Check for critical dam levels (Aralık 2025: Genel doluluk %20)
-      damData.data.forEach(dam => {
-        if (dam.currentLevel < 50) {
-          newAlerts.push({
-            id: `dam-${dam.id}`,
-            type: 'critical',
-            title: `${dam.name} Kritik Seviyede`,
-            message: `Baraj seviyesi %${dam.currentLevel} - Acil müdahale gerekli${dam.note ? ` (${dam.note})` : ''}`,
-            timestamp: new Date()
-          });
-        }
-      });
-
-      // Genel doluluk oranı %20'nin altındaysa uyarı
-      const avgLevel = damData.data.reduce((s, d) => s + d.currentLevel, 0) / damData.data.length;
-      if (avgLevel < 25) {
-        newAlerts.push({
-          id: 'overall-critical',
-          type: 'critical',
-          title: 'Genel Baraj Doluluk Oranı Alarm Veriyor',
-          message: `Aralık 2025: Barajların genel doluluk oranı %${avgLevel.toFixed(0)} - Kritik seviyede`,
-          timestamp: new Date()
-        });
-      }
-
-      // Check for high leakage (Türkiye ortalaması %33.5, hedef %25)
-      if (usageData.leakageRate > 25) {
-        newAlerts.push({
-          id: 'leakage-high',
-          type: 'warning',
-          title: 'Yüksek Kaçak Oranı',
-          message: `Kaçak oranı %${usageData.leakageRate} - Türkiye ortalaması (%33.5) yüksek, hedef %25 (2028)`,
-          timestamp: new Date()
-        });
-      }
-
-      // Yeraltı suyu kullanımı uyarısı (%80)
-      if (usageData.groundwaterUsage >= 80) {
-        newAlerts.push({
-          id: 'groundwater-high',
-          type: 'warning',
-          title: 'Yeraltı Suyu Bağımlılığı Yüksek',
-          message: `İçme suyunun %${usageData.groundwaterUsage}'i yeraltı kuyularından - Sürdürülebilir değil`,
-          timestamp: new Date()
-        });
-      }
-
-      setAlerts(newAlerts);
-    }
-  }, [damData, usageData]);
+  const alerts = useMemo(
+    () => (damData && usageData ? buildAlerts(damData.data, usageData) : []),
+    [damData, usageData],
+  );
 
   if (damLoading || usageLoading) return <LoadingState />;
 
-  // Combine all sources for map
+  // Haritada hepsi aynı listede gösterilir
   const allSources = [
     ...(damData?.data || []).map(d => ({ ...d, type: 'dam' })),
     ...(groundwater?.wells || []).map(w => ({ ...w, name: w.name, currentLevel: w.extractionRate, type: 'well' })),
-    ...(irrigation?.zones || []).map(z => ({ ...z, name: z.name, currentLevel: z.efficiency, status: z.efficiency > 50 ? 'safe' : 'risky', type: 'irrigation' })),
-    ...(industrial?.zones || []).map(i => ({ ...i, name: i.name, currentLevel: i.recyclingRate, status: i.recyclingRate > 30 ? 'safe' : 'risky', type: 'industrial' }))
+    ...(irrigation?.zones || []).map(z => ({ ...z, name: z.name, currentLevel: z.efficiency, type: 'irrigation' })),
+    ...(industrial?.zones || []).map(i => ({ ...i, name: i.name, currentLevel: i.recyclingRate, type: 'industrial' }))
   ];
 
-  // Aralık 2025: Genel doluluk oranı %20 (rapordaki veri)
-  const avgLevel = damData?.data.reduce((s, d) => s + d.currentLevel, 0) / (damData?.data.length || 1) || 20;
-  const dailyConsumption = usageData?.dailyConsumption || 0;
-  const leakageRate = usageData?.leakageRate || 0;
+  const dams = damData?.data || [];
+  const avgLevel = averageLevel(dams);
+  const { dailyConsumption, leakageRate, perCapitaConsumption, activeSensors, networkLength, groundwaterUsage } = usageData;
 
-  // Karşılaştırmalı veriler
   const comparisonData = [
-    { name: 'Kaçak Oranı', denizli: leakageRate, turkiye: 33.5 },
-    { name: 'Baraj Doluluk', denizli: avgLevel, turkiye: 45 },
-    { name: 'Günlük Tüketim (m³)', denizli: Math.round(dailyConsumption / 1000), turkiye: 95 },
-    { name: 'Yeraltı Suyu Kullanımı', denizli: usageData?.groundwaterUsage || 80, turkiye: 65 }
+    { name: 'Kaçak oranı', denizli: leakageRate, turkiye: 33.5 },
+    { name: 'Baraj doluluğu', denizli: avgLevel, turkiye: 45, higherIsBetter: true },
+    { name: 'Yeraltı suyu kullanımı', denizli: groundwaterUsage, turkiye: 65 },
   ];
 
   return (
@@ -115,13 +85,9 @@ function Dashboard() {
           </div>
         </div>
         <h2 className="text-3xl md:text-4xl font-bold text-blue-900 dark:text-blue-100 mb-2">Denizli Su Kaynakları</h2>
-        <p className="text-gray-600 dark:text-gray-400 flex items-center justify-center gap-2">
-          <Database className="w-4 h-4" />
-          {damData?.source} & {usageData?.source} Canlı Verileri • {new Date().toLocaleTimeString('tr-TR')}
-        </p>
+        <p className="text-gray-600 dark:text-gray-400">Baraj, kuyu, sulama ve sanayi tek ekranda</p>
       </div>
 
-      {/* Alerts - Kompakt */}
       {alerts.length > 0 && (
         <div className={`bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl border-2 border-red-200 dark:border-red-800 overflow-hidden ${alertsExpanded ? '' : 'pb-0'}`}>
           <button
@@ -143,7 +109,7 @@ function Dashboard() {
               <ChevronDown className="w-4 h-4 text-gray-600 dark:text-gray-400" />
             )}
           </button>
-          
+
           {alertsExpanded && (
             <div className="px-2 pb-2 space-y-1 max-h-[180px] overflow-y-auto">
               {alerts.map(alert => (
@@ -170,37 +136,37 @@ function Dashboard() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <StatCard 
-          icon={<Droplets />} 
-          title="Ort. Doluluk" 
-          value={avgLevel} 
+        <StatCard
+          icon={<Droplets />}
+          title="Ortalama Doluluk"
+          value={avgLevel}
           animated={true}
-          status={avgLevel < 50 ? 'critical' : 'normal'}
-          subtitle={`${damData?.data.length || 0} baraj/göl`}
+          status={avgLevel < CRITICAL_LEVEL ? 'critical' : 'normal'}
+          subtitle={`${dams.length} baraj ve göl, kapasiteye göre`}
         />
-        <StatCard 
-          icon={<Activity />} 
-          title="Günlük Tüketim" 
-          value={dailyConsumption / 1000} 
-          animated={true}
-          status="normal"
-          subtitle={`${usageData?.perCapitaConsumption || 0} L/kişi/gün • ${usageData?.activeSensors || 0} sensör`}
-        />
-        <StatCard 
-          icon={<Gauge />} 
-          title="Anlık Akış" 
-          value={flowRateLoading ? 0 : liveFlowRate} 
+        <StatCard
+          icon={<Activity />}
+          title="Günlük Tüketim"
+          value={dailyConsumption / 1000}
           animated={true}
           status="normal"
-          subtitle={flowRateData?.location || "Canlı veri"}
+          subtitle={`Kişi başı ${perCapitaConsumption} L • ${activeSensors} sensör`}
         />
-        <StatCard 
-          icon={<AlertCircle />} 
-          title="Kaçak Oranı" 
-          value={leakageRate} 
+        <StatCard
+          icon={<Gauge />}
+          title="Anlık Akış"
+          value={flowRateData?.flowRate || 0}
+          animated={true}
+          status="normal"
+          subtitle={flowRateData?.location}
+        />
+        <StatCard
+          icon={<AlertCircle />}
+          title="Kaçak Oranı"
+          value={leakageRate}
           animated={true}
           status="critical"
-          subtitle={`Hedef: %25 (2028) • ${usageData?.networkLength || 0} km şebeke`}
+          subtitle={`Hedef: %25 (2028) • ${networkLength} km şebeke`}
         />
       </div>
 
@@ -215,16 +181,15 @@ function Dashboard() {
         <AdvancedMap sources={allSources} />
       </div>
 
-      {/* Karşılaştırmalı Analizler */}
-      <ComparisonChart 
+      <ComparisonChart
         data={comparisonData}
-        title="Denizli vs Türkiye Ortalaması"
+        title="Denizli ve Türkiye ortalaması"
         unit="%"
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <WaterSourcesList sources={damData?.data || []} />
-        <UsageBreakdown sectors={usageData?.sectors || {}} />
+        <WaterSourcesList sources={dams} />
+        <UsageBreakdown sectors={usageData.sectors} />
       </div>
     </div>
   );
@@ -244,9 +209,6 @@ function WaterSourcesList({ sources }) {
           <h3 className="text-sm font-bold text-gray-800 dark:text-gray-200">
             Baraj ve Göller
           </h3>
-          <span className="text-xs text-gray-600 dark:text-gray-400">
-            (Aralık 2025: Genel doluluk %20)
-          </span>
           <span className="bg-blue-500 text-white text-xs font-bold px-1 py-0.5 rounded-full">
             {sources.length}
           </span>
@@ -257,13 +219,13 @@ function WaterSourcesList({ sources }) {
           <ChevronDown className="w-4 h-4 text-gray-600 dark:text-gray-400" />
         )}
       </button>
-      
+
       {expanded && (
         <div className="px-2 pb-2 space-y-1">
           {sources.map((src) => (
-            <div key={src.id} className={`p-1.5 rounded border-l-3 flex items-center justify-between ${
-              src.status === 'critical' ? 'bg-red-50/50 dark:bg-red-900/10 border-red-500' : 
-              src.status === 'risky' ? 'bg-orange-50/50 dark:bg-orange-900/10 border-orange-500' : 
+            <div key={src.id} className={`p-1.5 rounded border-l-4 flex items-center justify-between ${
+              src.status === 'critical' ? 'bg-red-50/50 dark:bg-red-900/10 border-red-500' :
+              src.status === 'risky' ? 'bg-orange-50/50 dark:bg-orange-900/10 border-orange-500' :
               'bg-blue-50/50 dark:bg-blue-900/10 border-blue-500'
             }`}>
               <div className="flex-1 min-w-0">
@@ -274,8 +236,8 @@ function WaterSourcesList({ sources }) {
                 )}
               </div>
               <p className={`text-base font-bold ml-2 flex-shrink-0 ${
-                src.status === 'critical' ? 'text-red-600' : 
-                src.status === 'risky' ? 'text-orange-600' : 
+                src.status === 'critical' ? 'text-red-600' :
+                src.status === 'risky' ? 'text-orange-600' :
                 'text-green-600'
               }`}>
                 %{src.currentLevel}
@@ -301,13 +263,13 @@ function UsageBreakdown({ sectors }) {
       <h3 className="text-lg font-bold text-gray-800 dark:text-gray-200 mb-4">Tüketim Dağılımı</h3>
       <ResponsiveContainer width="100%" height={250}>
         <PieChart>
-          <Pie 
-            data={data} 
-            cx="50%" 
-            cy="50%" 
-            labelLine={false} 
-            label={({ name, value }) => `${name}: %${value}`} 
-            outerRadius={80} 
+          <Pie
+            data={data}
+            cx="50%"
+            cy="50%"
+            labelLine={false}
+            label={({ name, value }) => `${name}: %${value}`}
+            outerRadius={80}
             dataKey="value"
           >
             {data.map((entry, index) => (
@@ -322,4 +284,3 @@ function UsageBreakdown({ sectors }) {
 }
 
 export default Dashboard;
-

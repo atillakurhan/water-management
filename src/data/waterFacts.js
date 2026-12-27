@@ -119,4 +119,3 @@ export const waterFacts = [
   { category: '➕ Ekstra Bilgiler', text: 'Bir ülkedeki su krizi, o ülkeden ithalat yapan herkesin riskini artırır.' },
   { category: '➕ Ekstra Bilgiler', text: 'Su krizine karşı en güçlü strateji: Talebi azalt, israfı önle, doğayı koru.' },
 ];
-

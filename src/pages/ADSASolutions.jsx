@@ -4,63 +4,63 @@ import PDFExport from '../components/PDFExport';
 
 function ADSASolutions() {
   const solutions = [
-    { 
-      phase: 'Faz 1', 
-      icon: <Wifi />, 
-      title: 'Akıllı Sensör Ağı', 
-      problem: 'Gerçek zamanlı veri yok, reaktif yönetim', 
-      action: '500+ IoT sensör ile anlık izleme', 
-      impact: '%15 erken uyarı, %8 tasarruf', 
+    {
+      phase: 'Faz 1',
+      icon: <Wifi />,
+      title: 'Akıllı Sensör Ağı',
+      problem: 'Gerçek zamanlı veri yok, reaktif yönetim',
+      action: '500+ IoT sensör ile anlık izleme',
+      impact: '%15 erken uyarı, %8 tasarruf',
       time: '3-6 ay',
       details: 'Basınç, akış, kalite sensörleri ile 7/24 izleme'
     },
-    { 
-      phase: 'Faz 1', 
-      icon: <Brain />, 
-      title: 'AI Kaçak Tespit', 
-      problem: '%32 su kaybı, manuel tespit', 
-      action: 'ML ile anormal akış tespiti ve otomatik alarm', 
-      impact: '%18-25 tasarruf, 48 saat içinde müdahale', 
+    {
+      phase: 'Faz 1',
+      icon: <Brain />,
+      title: 'AI Kaçak Tespit',
+      problem: '%32 su kaybı, manuel tespit',
+      action: 'ML ile anormal akış tespiti ve otomatik alarm',
+      impact: '%18-25 tasarruf, 48 saat içinde müdahale',
       time: '2-4 ay',
       details: 'Makine öğrenmesi ile anormal desen tespiti'
     },
-    { 
-      phase: 'Faz 2', 
-      icon: <TrendingUp />, 
-      title: 'Talep Tahmini', 
-      problem: 'Reaktif yönetim, enerji israfı', 
-      action: '7 günlük AI destekli talep tahmini', 
-      impact: '%12 enerji tasarrufu, optimal pompalama', 
+    {
+      phase: 'Faz 2',
+      icon: <TrendingUp />,
+      title: 'Talep Tahmini',
+      problem: 'Reaktif yönetim, enerji israfı',
+      action: '7 günlük AI destekli talep tahmini',
+      impact: '%12 enerji tasarrufu, optimal pompalama',
       time: '4-8 ay',
       details: 'LSTM neural network ile zaman serisi tahmini'
     },
-    { 
-      phase: 'Faz 2', 
-      icon: <Bell />, 
-      title: 'Erken Uyarı Sistemi', 
-      problem: 'Krizler reaktif, geç müdahale', 
-      action: 'Otomatik alarm ve bildirim sistemi', 
-      impact: '48-72 saat önceden uyarı, hazırlık süresi', 
+    {
+      phase: 'Faz 2',
+      icon: <Bell />,
+      title: 'Erken Uyarı Sistemi',
+      problem: 'Krizler reaktif, geç müdahale',
+      action: 'Otomatik alarm ve bildirim sistemi',
+      impact: '48-72 saat önceden uyarı, hazırlık süresi',
       time: '3-6 ay',
       details: 'Eşik değer aşımında SMS/Email/Push bildirim'
     },
-    { 
-      phase: 'Faz 3', 
-      icon: <Zap />, 
-      title: 'Dinamik Fiyatlandırma', 
-      problem: 'Sabit tarife, tasarruf teşviki yok', 
-      action: 'Kademeli tarife ve zaman bazlı fiyatlandırma', 
-      impact: '%8-12 azalma, davranış değişikliği', 
+    {
+      phase: 'Faz 3',
+      icon: <Zap />,
+      title: 'Dinamik Fiyatlandırma',
+      problem: 'Sabit tarife, tasarruf teşviki yok',
+      action: 'Kademeli tarife ve zaman bazlı fiyatlandırma',
+      impact: '%8-12 azalma, davranış değişikliği',
       time: '12+ ay',
       details: 'Kullanım bazlı kademeli tarife sistemi'
     },
-    { 
-      phase: 'Faz 3', 
-      icon: <Target />, 
-      title: 'Mobil App & Gamification', 
-      problem: 'Halk pasif, farkındalık düşük', 
-      action: 'Gamification ve gerçek zamanlı bilgilendirme', 
-      impact: '%5-8 tasarruf, toplumsal katılım', 
+    {
+      phase: 'Faz 3',
+      icon: <Target />,
+      title: 'Mobil App & Gamification',
+      problem: 'Halk pasif, farkındalık düşük',
+      action: 'Gamification ve gerçek zamanlı bilgilendirme',
+      impact: '%5-8 tasarruf, toplumsal katılım',
       time: '8-12 ay',
       details: 'Puan, rozet, liderlik tablosu ile teşvik'
     }
@@ -87,8 +87,8 @@ function ADSASolutions() {
       <div className="bg-gradient-to-r from-blue-600 to-cyan-600 dark:from-blue-700 dark:to-cyan-700 rounded-2xl p-8 text-white mb-8 shadow-xl">
         <h3 className="text-2xl font-bold mb-4">ADSA Nedir?</h3>
         <p className="text-lg mb-4">
-          IoT sensörler, AI ve büyük veri ile su kaynaklarını gerçek zamanlı izleyen, 
-          tahmin eden ve optimize eden akıllı platform.
+          IoT sensörler, AI ve büyük veri ile su kaynaklarını gerçek zamanlı izleyen,
+          tahmin eden ve optimize eden akıllı platform önerisi.
         </p>
         <div className="grid grid-cols-3 gap-4 mt-6">
           <div className="bg-white/20 rounded-lg p-4 backdrop-blur-sm">
@@ -149,8 +149,8 @@ function ADSASolutions() {
               </div>
               <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">{rec.desc}</p>
               <span className={`text-xs px-2 py-1 rounded ${
-                rec.impact === 'Yüksek' 
-                  ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300' 
+                rec.impact === 'Yüksek'
+                  ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
                   : 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300'
               }`}>
                 {rec.impact} Etki
@@ -164,4 +164,3 @@ function ADSASolutions() {
 }
 
 export default ADSASolutions;
-

@@ -1,114 +1,50 @@
-# ADSA 2.0 – Akıllı Denizli Su Ağı
+# DESKİ × ADSA 2.0
 
-**Smart City Water Management Platform**
+Denizli için akıllı su yönetimi portalı. Barajları, kuyuları, sulama alanlarını ve sanayiyi tek haritada topluyor; kaçak onarımı, gri su ya da akıllı sulama gibi önlemlerin günlük tüketimi ne kadar değiştireceğini hesaplıyor.
 
-Jüriye hazır, gerçek verilerle çalışan, deploy edilebilir su yönetim platformu.
+**Dene:** [dijitaldestekhatti-ab9f.vercel.app](https://dijitaldestekhatti-ab9f.vercel.app)
 
-## 🎯 Özellikler
+![Portal ekranları](docs/kapak.jpg)
 
-### 📊 Dashboard
-- Gerçek zamanlı su kaynakları izleme (DSİ & DESKİ verileri)
-- OpenStreetMap entegrasyonu ile interaktif harita
-- Baraj, kuyu, sulama ve sanayi bölgeleri görselleştirme
-- Canlı metrikler ve istatistikler
+> Portal örnek verilerle çalışır. Oranlar kurumların açıkladığı değerlerden yola çıkılarak hazırlandı; konum, kapasite ve doluluklar canlı ölçüm değildir. DSİ ya da DESKİ'nin resmî uygulaması değildir.
 
-### ⚠️ Kriz Analizi (`/kriz-analizi`)
-- İklim değişikliği etkileri (Meteoroloji verileri)
-- Nüfus artışı projeksiyonları (TÜİK verileri)
-- Altyapı kayıpları analizi
-- Tarımsal ve endüstriyel tüketim
+## Sorun
 
-### 💡 ADSA Çözümleri (`/adsa-cozumleri`)
-- 6 fazlı çözüm planı
-- AI destekli öneriler
-- Gri su geri dönüşümü
-- Akıllı sulama sistemleri
-- Endüstriyel optimizasyon
+Şebekeye verilen suyun yaklaşık üçte biri musluğa ulaşmadan kayboluyor. Barajlar azalırken veriler ayrı yerlerde duruyor, hangi önlemin ne kazandıracağı da görünmüyor. ADSA (Akıllı Denizli Su Ağı) bu iki eksiği aynı ekranda kapatma önerisi.
 
-### 💰 Tasarruf Hesaplayıcı (`/tasarruf`)
-- **Düzeltilmiş mantık**: Kaçak azaltma artık tasarrufu artırıyor
-- AI destekli öneriler
-- Gri su, akıllı sulama, kaçak onarımı hesaplamaları
-- Görsel karşılaştırmalar
+## Bölümler
 
-### 🎯 Simülasyon (`/simulasyon`)
-- 4 farklı senaryo (Mevcut, Faz 1, Faz 2, Faz 3)
-- Zaman içinde projeksiyon grafikleri
-- Tasarruf tahminleri
+| Bölüm | Ne yapıyor? |
+| --- | --- |
+| Panel | 16 su kaynağını haritada gösteriyor, kritik barajları ve kaçak oranını uyarıyor |
+| Kriz | Yağış, sulama, sanayi, nüfus ve altyapının su sıkıntısındaki payı |
+| Tasarruf | Tüketim ve kaçak oranını sen giriyorsun, dört önlemin katkısını hesaplıyor |
+| Simülasyon | Üç aşamalı planın etkisi, 10 yıllık kuraklık ve 90 günlük baraj seyri |
+| Vatandaş | Hane tüketimi, hedefler ve puan tablosu |
+| Endüstri | Sanayi bölgelerinin kullanımı ve geri dönüşüm oranı |
 
-### 🗺️ Yol Haritası (`/yol-haritasi`)
-- 24 aylık uygulama planı
-- Faz bazlı hedefler ve sonuçlar
-- Toplumsal etki analizi
+Her sayfa PDF rapor olarak indirilebiliyor. Karanlık tema ve telefon görünümü var.
 
-## 🚀 Kurulum
+| Panel | Tasarruf | Simülasyon |
+| --- | --- | --- |
+| ![Panel](docs/panel.webp) | ![Tasarruf](docs/tasarruf.webp) | ![Simülasyon](docs/simulasyon.webp) |
+
+## Hesaplar
+
+- **Tasarruf:** Kaçağın %25'i onarılırsa, verimlilik %12 artarsa, konut suyunun %8'i ve tarım suyunun %15'i kazanılırsa günlük tüketim ne olur?
+- **Baraj seyri:** Yağıştan gelen su ile tüketimin farkı, toplam kapasiteye oranlanıyor. Varsayımlar grafiğin altında yazıyor.
+- **Ortalama doluluk:** Kapasiteye göre ağırlıklı, küçük bir gölet ile büyük bir baraj aynı sayılmıyor.
+
+Hesaplar [`src/services`](src/services) altında, testleriyle birlikte. Veri de aynı klasörde tek dosyada durduğu için gerçek bir servise bağlamak yalnızca o dosyayı değiştirmeyi gerektiriyor.
+
+## Çalıştırma
 
 ```bash
-# Bağımlılıkları yükleyin
 npm install
-
-# Geliştirme sunucusunu başlatın
-npm run dev
+npm run dev     # http://localhost:5174
+npm test
 ```
 
-Uygulama `http://localhost:5174` adresinde çalışacaktır.
+React, Vite, Tailwind, Recharts ve Leaflet ile geliştirildi.
 
-## 📦 Teknolojiler
-
-- **React 18** - UI framework
-- **Vite** - Build tool
-- **React Router** - Routing
-- **Tailwind CSS** - Styling
-- **Recharts** - Grafikler
-- **Leaflet & React-Leaflet** - OpenStreetMap haritaları
-- **Lucide React** - İkonlar
-
-## 📊 Veri Kaynakları
-
-Uygulama aşağıdaki resmi kaynaklardan simüle edilmiş gerçek veriler kullanır:
-
-- **DSİ** (Devlet Su İşleri) - Baraj seviyeleri, kapasiteler
-- **DESKİ** (Denizli Su ve Kanalizasyon İdaresi) - Tüketim, kaçak oranları
-- **MGM** (Meteoroloji Genel Müdürlüğü) - Yağış trendleri, kuraklık
-- **TÜİK** (Türkiye İstatistik Kurumu) - Nüfus, büyüme oranları
-
-## 🏗️ Proje Yapısı
-
-```
-water-management/
-├── src/
-│   ├── components/      # Yeniden kullanılabilir bileşenler
-│   ├── pages/           # Sayfa bileşenleri
-│   ├── services/        # Veri servisleri
-│   ├── hooks/           # Custom hooks
-│   ├── App.jsx          # Ana uygulama
-│   └── main.jsx         # Giriş noktası
-├── package.json
-└── vite.config.js
-```
-
-## ✨ Öne Çıkan Özellikler
-
-- ✅ **Gerçek Veriler**: Resmi kaynaklardan simüle edilmiş veriler
-- ✅ **Doğru Hesaplamalar**: Tasarruf mantığı düzeltildi
-- ✅ **Responsive**: Mobile-first tasarım
-- ✅ **OpenStreetMap**: Gerçek harita entegrasyonu
-- ✅ **AI Önerileri**: Dinamik tasarruf önerileri
-- ✅ **Jüriye Hazır**: Profesyonel, deploy edilebilir görünüm
-
-## 📱 Responsive Tasarım
-
-- Desktop: Tam özellikli dashboard
-- Tablet: Optimize edilmiş görünüm
-- Mobile: Alt navigasyon menüsü ile kolay erişim
-
-## 🎨 Tasarım
-
-- Glassmorphism efektleri
-- Blue/Green gradient temalar
-- Smooth animasyonlar
-- Modern UI/UX
-
-## 📝 Lisans
-
-Bu proje hackathon amaçlı geliştirilmiştir.
+Geliştiren: [Atilla Kurhan](https://atillakurhan.com)

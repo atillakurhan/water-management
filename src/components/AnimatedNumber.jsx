@@ -6,13 +6,12 @@ function AnimatedNumber({ value, decimals = 0, suffix = '', prefix = '', classNa
 
   return (
     <span className={`inline-block ${className}`}>
-      {prefix}{animatedValue.toLocaleString('tr-TR', { 
-        minimumFractionDigits: decimals, 
-        maximumFractionDigits: decimals 
+      {prefix}{animatedValue.toLocaleString('tr-TR', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
       })}{suffix}
     </span>
   );
 }
 
 export default AnimatedNumber;
-

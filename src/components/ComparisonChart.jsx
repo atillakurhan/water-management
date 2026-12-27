@@ -1,5 +1,5 @@
 import React from 'react';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, Cell } from 'recharts';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 
@@ -7,18 +7,23 @@ function ComparisonChart({ data, title, unit = '' }) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const textColor = isDark ? '#e5e7eb' : '#374151';
-  const gridColor = isDark ? '#4b5563' : '#e5e7eb';
   const calculateTrend = (current, previous) => {
     if (!previous || previous === 0) return null;
     const change = ((current - previous) / previous) * 100;
     return change;
   };
 
-  const getTrendIcon = (change) => {
-    if (change === null) return <Minus className="w-4 h-4 text-gray-400 dark:text-gray-500" />;
-    if (change > 0) return <TrendingUp className="w-4 h-4 text-red-500 dark:text-red-400" />;
-    if (change < 0) return <TrendingDown className="w-4 h-4 text-green-500 dark:text-green-400" />;
-    return <Minus className="w-4 h-4 text-gray-400 dark:text-gray-500" />;
+  // Doluluk gibi yüksek olması iyi olan değerlerde renk ters çalışır.
+  const trendColor = (change, higherIsBetter) => {
+    if (!change || Math.abs(change) < 0.05) return 'text-gray-500 dark:text-gray-400';
+    return change > 0 === Boolean(higherIsBetter)
+      ? 'text-green-600 dark:text-green-400'
+      : 'text-red-500 dark:text-red-400';
+  };
+
+  const TrendIcon = ({ change, className }) => {
+    const Icon = !change || Math.abs(change) < 0.05 ? Minus : change > 0 ? TrendingUp : TrendingDown;
+    return <Icon className={`w-4 h-4 ${className}`} />;
   };
 
   return (
@@ -28,15 +33,15 @@ function ComparisonChart({ data, title, unit = '' }) {
         <BarChart data={data}>
           <XAxis dataKey="name" tick={{ fill: textColor }} />
           <YAxis tick={{ fill: textColor }} />
-          <Tooltip 
-            contentStyle={{ 
+          <Tooltip
+            contentStyle={{
               backgroundColor: isDark ? '#1f2937' : '#ffffff',
               border: isDark ? '1px solid #4b5563' : '1px solid #e5e7eb',
               color: textColor
             }}
             labelStyle={{ color: textColor }}
             formatter={(value) => {
-              return typeof value === 'number' ? value.toFixed(2) + unit : value + unit;
+              return `${unit}${Number(value).toFixed(1)}`;
             }}
           />
           <Legend wrapperStyle={{ color: textColor }} />
@@ -44,7 +49,7 @@ function ComparisonChart({ data, title, unit = '' }) {
           <Bar dataKey="turkiye" fill="#94a3b8" name="Türkiye Ortalaması" />
         </BarChart>
       </ResponsiveContainer>
-      
+
       <div className="mt-4 space-y-2">
         {data.map((item, index) => {
           const trend = calculateTrend(item.denizli, item.turkiye);
@@ -53,12 +58,12 @@ function ComparisonChart({ data, title, unit = '' }) {
               <span className="text-sm text-gray-700 dark:text-gray-300">{item.name}</span>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">
-                  {typeof item.denizli === 'number' ? item.denizli.toFixed(2) : item.denizli}{unit} vs {typeof item.turkiye === 'number' ? item.turkiye.toFixed(2) : item.turkiye}{unit}
+                  {unit}{item.denizli.toFixed(1)} / {unit}{item.turkiye.toFixed(1)}
                 </span>
-                {getTrendIcon(trend)}
+                <TrendIcon change={trend} className={trendColor(trend, item.higherIsBetter)} />
                 {trend !== null && (
-                  <span className={`text-xs font-bold ${trend > 0 ? 'text-red-500 dark:text-red-400' : 'text-green-500 dark:text-green-400'}`}>
-                    {trend > 0 ? '+' : ''}{trend.toFixed(1)}%
+                  <span className={`text-xs font-bold ${trendColor(trend, item.higherIsBetter)}`}>
+                    {trend > 0 ? '+' : ''}{(Math.abs(trend) < 0.05 ? 0 : trend).toFixed(1)}%
                   </span>
                 )}
               </div>
@@ -71,4 +76,3 @@ function ComparisonChart({ data, title, unit = '' }) {
 }
 
 export default ComparisonChart;
-

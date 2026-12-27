@@ -37,4 +37,3 @@ function MobileNav({ currentPath }) {
 }
 
 export default MobileNav;
-

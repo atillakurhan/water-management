@@ -1,48 +1,45 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Activity, TrendingDown, TrendingUp, Target, Cloud, AlertTriangle, Droplets } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, AreaChart, Area } from 'recharts';
 import { DataService } from '../services/dataService';
-import { AnomalyDetectionService } from '../services/anomalyDetection';
+import { averageLevel, predictDamLevel, simulateDrought } from '../services/simulation';
 import useRealTimeData from '../hooks/useRealTimeData';
 import PDFExport from '../components/PDFExport';
 
 function SimulationTool() {
   const [scenario, setScenario] = useState('current');
-  const [droughtSimulation, setDroughtSimulation] = useState(null);
-  const [damPrediction, setDamPrediction] = useState(null);
   const { data: climate } = useRealTimeData(DataService.fetchClimateData);
-  const { data: usage } = useRealTimeData(DataService.fetchWaterUsage);
   const { data: damData } = useRealTimeData(DataService.fetchDamLevels);
-  
+
   const scenarios = {
-    current: { 
-      name: 'Mevcut Durum', 
-      leakage: 32, 
-      efficiency: 48, 
+    current: {
+      name: 'Mevcut Durum',
+      leakage: 33.5,
+      efficiency: 48,
       consumption: 185000,
       greywater: 0,
       smartIrrigation: 0
     },
-    phase1: { 
-      name: 'Faz 1 Sonrası (6 ay)', 
-      leakage: 24, 
-      efficiency: 52, 
+    phase1: {
+      name: 'Faz 1 Sonrası (6 ay)',
+      leakage: 24,
+      efficiency: 52,
       consumption: 175000,
       greywater: 0,
       smartIrrigation: 0
     },
-    phase2: { 
-      name: 'Faz 2 Sonrası (12 ay)', 
-      leakage: 18, 
-      efficiency: 58, 
+    phase2: {
+      name: 'Faz 2 Sonrası (12 ay)',
+      leakage: 18,
+      efficiency: 58,
       consumption: 165000,
       greywater: 5,
       smartIrrigation: 8
     },
-    phase3: { 
-      name: 'Faz 3 Sonrası (24 ay)', 
-      leakage: 12, 
-      efficiency: 65, 
+    phase3: {
+      name: 'Faz 3 Sonrası (24 ay)',
+      leakage: 12,
+      efficiency: 65,
       consumption: 155000,
       greywater: 8,
       smartIrrigation: 15
@@ -52,26 +49,18 @@ function SimulationTool() {
   const current = scenarios[scenario];
   const baseline = scenarios.current;
 
-  useEffect(() => {
-    if (climate && usage && damData) {
-      // Drought simulation
-      const baseRainfall = climate.rainfallTrend[climate.rainfallTrend.length - 1]?.rainfall || 385;
-      const drought = AnomalyDetectionService.simulateDrought(baseRainfall, 0.05, 10);
-      setDroughtSimulation(drought);
+  const rainfall = climate?.rainfallTrend.at(-1).rainfall;
+  const droughtSimulation = useMemo(() => (rainfall ? simulateDrought(rainfall, 0.05, 10) : null), [rainfall]);
+  const damPrediction = useMemo(() => {
+    if (!rainfall || !damData) return null;
+    return predictDamLevel({
+      level: averageLevel(damData.data),
+      capacity: damData.data.reduce((sum, d) => sum + d.capacity, 0),
+      dailyConsumption: current.consumption,
+      annualRainfall: rainfall,
+    });
+  }, [rainfall, damData, current.consumption]);
 
-      // Dam level prediction
-      const avgDamLevel = damData.data.reduce((sum, d) => sum + d.currentLevel, 0) / damData.data.length;
-      const prediction = AnomalyDetectionService.predictDamLevel(
-        avgDamLevel,
-        usage.dailyConsumption, // Already in m³/day
-        baseRainfall * 1000, // Convert mm to m³ (simplified: 1mm = 1L/m², assume 1000km² catchment)
-        90
-      );
-      setDamPrediction(prediction);
-    }
-  }, [climate, usage, damData]);
-
-  // Projection data for chart
   const projectionData = Object.entries(scenarios).map(([key, value]) => ({
     name: value.name,
     Tüketim: value.consumption / 1000,
@@ -130,7 +119,7 @@ function SimulationTool() {
           </div>
           <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
             {current.leakage < baseline.leakage ? (
-              <span className="text-green-600">↓ %{baseline.leakage - current.leakage} azalma</span>
+              <span className="text-green-600">↓ {baseline.leakage - current.leakage} puan azalma</span>
             ) : 'Değişiklik yok'}
           </p>
         </div>
@@ -149,7 +138,7 @@ function SimulationTool() {
           </div>
           <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
             {current.efficiency > baseline.efficiency ? (
-              <span className="text-green-600">↑ %{current.efficiency - baseline.efficiency} artış</span>
+              <span className="text-green-600">↑ {current.efficiency - baseline.efficiency} puan artış</span>
             ) : 'Değişiklik yok'}
           </p>
         </div>
@@ -175,11 +164,11 @@ function SimulationTool() {
           <LineChart data={projectionData}>
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="name" />
-            <YAxis 
+            <YAxis
               label={{ value: 'm³ (bin)', angle: -90, position: 'insideLeft' }}
               tickFormatter={(value) => `${value}K`}
             />
-            <Tooltip 
+            <Tooltip
               formatter={(value) => [`${value}K m³`, '']}
               labelFormatter={(label) => label}
             />
@@ -191,7 +180,6 @@ function SimulationTool() {
         </ResponsiveContainer>
       </div>
 
-      {/* Drought Simulation */}
       {droughtSimulation && (
         <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl p-6">
           <h3 className="text-xl font-bold mb-4 text-gray-800 dark:text-gray-200 flex items-center gap-2">
@@ -202,20 +190,20 @@ function SimulationTool() {
             <AreaChart data={droughtSimulation}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="year" />
-              <YAxis 
+              <YAxis
                 label={{ value: 'Yağış (mm)', angle: -90, position: 'insideLeft' }}
               />
-              <Tooltip 
+              <Tooltip
                 formatter={(value) => [`${value.toFixed(0)} mm`, 'Yağış']}
                 labelFormatter={(label) => `Yıl: ${label}`}
               />
               <Legend />
-              <Area 
-                type="monotone" 
-                dataKey="rainfall" 
-                stroke="#3b82f6" 
-                fill="#93c5fd" 
-                name="Yağış (mm)" 
+              <Area
+                type="monotone"
+                dataKey="rainfall"
+                stroke="#3b82f6"
+                fill="#93c5fd"
+                name="Yağış (mm)"
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -236,7 +224,6 @@ function SimulationTool() {
         </div>
       )}
 
-      {/* Dam Level Prediction */}
       {damPrediction && (
         <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl p-6">
           <h3 className="text-xl font-bold mb-4 text-gray-800 dark:text-gray-200 flex items-center gap-2">
@@ -246,27 +233,26 @@ function SimulationTool() {
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={damPrediction}>
               <CartesianGrid strokeDasharray="3 3" />
-              <XAxis 
-                dataKey="day" 
+              <XAxis
+                dataKey="day"
                 label={{ value: 'Gün', position: 'insideBottom', offset: -5 }}
                 ticks={[0, 10, 20, 30, 40, 50, 60, 70, 80, 90]}
               />
-              <YAxis 
-                domain={[0, 100]} 
+              <YAxis
+                domain={[0, 100]}
                 label={{ value: 'Seviye (%)', angle: -90, position: 'insideLeft' }}
                 ticks={[0, 25, 50, 75, 100]}
               />
-              <Tooltip 
+              <Tooltip
                 formatter={(value) => [`%${value.toFixed(1)}`, 'Tahmini Seviye']}
                 labelFormatter={(label) => `${label}. Gün`}
               />
-              <Line 
-                type="monotone" 
-                dataKey="level" 
-                stroke="#3b82f6" 
+              <Line
+                type="monotone"
+                dataKey="level"
+                stroke="#3b82f6"
                 strokeWidth={2}
-                dot={{ r: 3 }}
-                activeDot={{ r: 5 }}
+                dot={false}
                 name="Tahmini Seviye (%)"
               />
             </LineChart>
@@ -274,9 +260,10 @@ function SimulationTool() {
           <div className="mt-4 flex items-center gap-2 text-sm">
             <AlertTriangle className="w-4 h-4 text-orange-500" />
             <span className="text-gray-600 dark:text-gray-400">
-              {damPrediction[damPrediction.length - 1]?.level < 50 
-                ? 'Kritik seviyeye düşme riski var'
-                : 'Seviye stabil görünüyor'}
+              {damPrediction.at(-1).level < damPrediction[0].level
+                ? `90 günde ${(damPrediction[0].level - damPrediction.at(-1).level).toFixed(1)} puan düşüş. `
+                : 'Seviye korunuyor. '}
+              Varsayım: 1000 km² havza, yağışın %12'si baraja ulaşıyor.
             </span>
           </div>
         </div>

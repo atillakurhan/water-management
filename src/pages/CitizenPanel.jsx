@@ -126,7 +126,7 @@ function CitizenPanel() {
       <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl p-6">
         <h3 className="text-lg font-bold mb-4 text-gray-800 dark:text-gray-200 flex items-center gap-2">
           <Bell className="w-5 h-5 text-blue-500" />
-          AI Önerileri
+          Öneriler
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {recommendations.map((rec, idx) => (
@@ -182,5 +182,3 @@ function CitizenPanel() {
 }
 
 export default CitizenPanel;
-
-

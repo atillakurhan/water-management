@@ -13,13 +13,13 @@ function IndustryPanel() {
   const { theme } = useTheme();
 
   const [selectedZone, setSelectedZone] = useState(0);
-  
+
   const isDark = theme === 'dark';
   const textColor = isDark ? '#e5e7eb' : '#374151';
   const gridColor = isDark ? '#4b5563' : '#e5e7eb';
 
   if (loading) return <LoadingState />;
-  
+
   if (!industrialData) {
     return (
       <div className="container mx-auto px-4 py-6">
@@ -32,7 +32,7 @@ function IndustryPanel() {
   }
 
   const zones = industrialData.zones || [];
-  
+
   if (zones.length === 0) {
     return (
       <div className="container mx-auto px-4 py-6">
@@ -45,7 +45,7 @@ function IndustryPanel() {
   }
 
   const currentZone = zones[selectedZone] || zones[0];
-  
+
   if (!currentZone) {
     return <LoadingState />;
   }
@@ -53,9 +53,9 @@ function IndustryPanel() {
   // Benchmarking data
   const benchmarkingData = zones.map((zone, idx) => ({
     name: zone?.name || `Bölge ${idx + 1}`,
-    'Günlük Kullanım': (zone?.dailyUsage || 0) / 1000,
-    'Geri Dönüşüm': zone?.recyclingRate || 0,
-    'Hedef': 50
+    'Günlük kullanım (bin m³)': (zone?.dailyUsage || 0) / 1000,
+    'Geri dönüşüm (%)': zone?.recyclingRate || 0,
+    'Hedef (%)': 60
   }));
 
   // Efficiency radar data
@@ -87,25 +87,25 @@ function IndustryPanel() {
   ];
 
   const recommendations = [
-    { 
-      icon: <Zap />, 
-      title: 'Gri Su Sistemi Kurulumu', 
+    {
+      icon: <Zap />,
+      title: 'Gri Su Sistemi Kurulumu',
       impact: 'Yüksek',
       savings: `${((currentZone?.dailyUsage || 0) * 0.15).toFixed(0)} m³/gün`,
       cost: 'Orta',
       roi: '18 ay'
     },
-    { 
-      icon: <Target />, 
-      title: 'Kapalı Devre Soğutma', 
+    {
+      icon: <Target />,
+      title: 'Kapalı Devre Soğutma',
       impact: 'Orta',
       savings: `${((currentZone?.dailyUsage || 0) * 0.08).toFixed(0)} m³/gün`,
       cost: 'Yüksek',
       roi: '24 ay'
     },
-    { 
-      icon: <TrendingUp />, 
-      title: 'AI Destekli Optimizasyon', 
+    {
+      icon: <TrendingUp />,
+      title: 'Tüketim Optimizasyonu',
       impact: 'Yüksek',
       savings: `${((currentZone?.dailyUsage || 0) * 0.12).toFixed(0)} m³/gün`,
       cost: 'Düşük',
@@ -168,7 +168,7 @@ function IndustryPanel() {
             %{currentZone?.recyclingRate || 0}
           </p>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            {(currentZone?.recyclingRate || 0) < 50 ? '↓ Hedef: %60' : '✓ İyi'}
+            {(currentZone?.recyclingRate || 0) < 60 ? '↓ Hedef: %60' : '✓ İyi'}
           </p>
         </div>
         <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl p-4">
@@ -182,12 +182,12 @@ function IndustryPanel() {
         <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl p-4">
           <div className="flex items-center gap-2 mb-2">
             <Award className="w-5 h-5 text-yellow-500" />
-            <span className="text-sm text-gray-600 dark:text-gray-400">Sıralama</span>
+            <span className="text-sm text-gray-600 dark:text-gray-400">Sanayideki pay</span>
           </div>
           <p className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
-            #{selectedZone + 1}
+            %{Math.round((currentZone.dailyUsage / zones.reduce((sum, z) => sum + z.dailyUsage, 0)) * 100)}
           </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">/{zones.length} bölge</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">{zones.length} bölge içinde</p>
         </div>
       </div>
 
@@ -200,8 +200,8 @@ function IndustryPanel() {
               <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
               <XAxis dataKey="name" tick={{ fill: textColor }} />
               <YAxis tick={{ fill: textColor }} />
-              <Tooltip 
-                contentStyle={{ 
+              <Tooltip
+                contentStyle={{
                   backgroundColor: isDark ? '#1f2937' : '#ffffff',
                   border: isDark ? '1px solid #4b5563' : '1px solid #e5e7eb',
                   color: textColor
@@ -209,9 +209,9 @@ function IndustryPanel() {
                 labelStyle={{ color: textColor }}
               />
               <Legend wrapperStyle={{ color: textColor }} />
-              <Bar dataKey="Günlük Kullanım" fill="#3b82f6" />
-              <Bar dataKey="Geri Dönüşüm" fill="#10b981" />
-              <Bar dataKey="Hedef" fill="#f59e0b" />
+              <Bar dataKey="Günlük kullanım (bin m³)" fill="#3b82f6" />
+              <Bar dataKey="Geri dönüşüm (%)" fill="#10b981" />
+              <Bar dataKey="Hedef (%)" fill="#f59e0b" />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -224,8 +224,8 @@ function IndustryPanel() {
               <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
               <XAxis dataKey="subject" tick={{ fill: textColor }} />
               <YAxis domain={[0, 100]} tick={{ fill: textColor }} />
-              <Tooltip 
-                contentStyle={{ 
+              <Tooltip
+                contentStyle={{
                   backgroundColor: isDark ? '#1f2937' : '#ffffff',
                   border: isDark ? '1px solid #4b5563' : '1px solid #e5e7eb',
                   color: textColor
@@ -245,7 +245,7 @@ function IndustryPanel() {
       <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg rounded-2xl shadow-xl p-6">
         <h3 className="text-lg font-bold mb-4 text-gray-800 dark:text-gray-200 flex items-center gap-2">
           <Zap className="w-5 h-5 text-blue-500" />
-          AI Optimizasyon Önerileri
+          Öneriler
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {recommendations.map((rec, idx) => (
@@ -276,4 +276,3 @@ function IndustryPanel() {
 }
 
 export default IndustryPanel;
-

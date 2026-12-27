@@ -17,7 +17,7 @@ function useRealTimeData(fetchFunction, refreshInterval = null) {
         setData(result);
         setError(null);
       } catch (err) {
-        console.error('Data fetch error:', err);
+        console.error('Veri alınamadı:', err);
         setError(err);
       } finally {
         // İlk yükleme tamamlandıktan sonra loading'i false yap ve bir daha true yapma
@@ -40,9 +40,3 @@ function useRealTimeData(fetchFunction, refreshInterval = null) {
 }
 
 export default useRealTimeData;
-
-
-
-
-
-

@@ -13,12 +13,12 @@ L.Icon.Default.mergeOptions({
 });
 
 const createCustomIcon = (type, status) => {
-  const colors = { 
-    critical: '#dc2626', 
-    risky: '#f97316', 
-    safe: '#16a34a' 
+  const colors = {
+    critical: '#dc2626',
+    risky: '#f97316',
+    safe: '#16a34a'
   };
-  
+
   const icons = {
     dam: '💧',
     well: '⚡',
@@ -146,10 +146,10 @@ function AdvancedMap({ sources }) {
           </LayersControl.BaseLayer>
         </LayersControl>
         <MapCenter center={center} zoom={zoom} />
-        
+
         {filteredSources.map((src, idx) => {
           if (!src.lat || !src.lng) return null;
-          
+
           return (
             <Marker
               key={idx}
@@ -161,13 +161,13 @@ function AdvancedMap({ sources }) {
                   <h3 className="font-bold text-lg mb-2 text-gray-800">{src.name}</h3>
                   <div className="space-y-1 text-sm">
                     <p className={`font-semibold ${
-                      src.status === 'critical' ? 'text-red-600' : 
-                      src.status === 'risky' ? 'text-orange-600' : 
+                      src.status === 'critical' ? 'text-red-600' :
+                      src.status === 'risky' ? 'text-orange-600' :
                       'text-green-600'
                     }`}>
                       Durum: {
-                        src.status === 'critical' ? 'Kritik' : 
-                        src.status === 'risky' ? 'Riskli' : 
+                        src.status === 'critical' ? 'Kritik' :
+                        src.status === 'risky' ? 'Riskli' :
                         'Güvenli'
                       }
                     </p>
@@ -194,7 +194,7 @@ function AdvancedMap({ sources }) {
           );
         })}
       </MapContainer>
-      
+
       <div className="absolute top-4 left-4 bg-white/95 dark:bg-gray-800/95 rounded-lg px-4 py-2 shadow-lg z-[1000]">
         <p className="text-sm font-bold text-gray-800 dark:text-gray-200">📍 Denizli, Türkiye</p>
         <p className="text-xs text-gray-600 dark:text-gray-400">
@@ -206,9 +206,3 @@ function AdvancedMap({ sources }) {
 }
 
 export default AdvancedMap;
-
-
-
-
-
-
