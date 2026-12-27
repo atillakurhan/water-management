@@ -39,9 +39,13 @@ Canlı kaynağa ulaşılamazsa ekran boş kalmıyor, son bilinen ölçüm kendi 
 
 Her sayfa PDF rapor olarak indirilebiliyor. Karanlık tema ve telefon görünümü var.
 
-| Panel | Tasarruf | Simülasyon |
-| --- | --- | --- |
-| ![Panel](docs/panel.webp) | ![Tasarruf](docs/tasarruf.webp) | ![Simülasyon](docs/simulasyon.webp) |
+| Panel | Harita |
+| --- | --- |
+| ![Panel](docs/panel.webp) | ![Barajlar haritası](docs/harita.webp) |
+
+| Tasarruf | Simülasyon |
+| --- | --- |
+| ![Tasarruf](docs/tasarruf.webp) | ![Simülasyon](docs/simulasyon.webp) |
 
 ## Hesaplar
 

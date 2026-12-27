@@ -218,16 +218,10 @@ function Chatbot() {
   };
 
   const handleQuickAction = (query) => {
-    setInput(query);
+    setMessages((prev) => [...prev, { role: 'user', text: query }]);
     setTimeout(() => {
-      const userMessage = { role: 'user', text: query };
-      setMessages(prev => [...prev, userMessage]);
-
-      setTimeout(() => {
-        const botResponse = { role: 'bot', text: findResponse(query) };
-        setMessages(prev => [...prev, botResponse]);
-      }, 300);
-    }, 100);
+      setMessages((prev) => [...prev, { role: 'bot', text: findResponse(query) }]);
+    }, 300);
   };
 
   const resetConversation = () => {
@@ -280,7 +274,7 @@ function Chatbot() {
             className={`flex gap-2 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
             {msg.role === 'bot' && (
-              <div className="bg-purple-100 dark:bg-purple-900/30 p-2 rounded-full">
+              <div className="h-fit bg-purple-100 dark:bg-purple-900/30 p-2 rounded-full">
                 <Bot className="w-4 h-4 text-purple-600 dark:text-purple-400" />
               </div>
             )}
@@ -294,7 +288,7 @@ function Chatbot() {
               <p className="text-sm leading-relaxed">{msg.text}</p>
             </div>
             {msg.role === 'user' && (
-              <div className="bg-blue-100 dark:bg-blue-900/30 p-2 rounded-full">
+              <div className="h-fit bg-blue-100 dark:bg-blue-900/30 p-2 rounded-full">
                 <User className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               </div>
             )}
